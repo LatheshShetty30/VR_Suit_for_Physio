@@ -1,0 +1,51 @@
+# Unity generated
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+*.csproj
+*.sln
+*.slnx
+.vs/
+.vsconfig
+
+# Installer output
+/Installer/Output/
+
+# Patient data must never be committed
+/Data/
+**/identity/
+**/sessions/
+*.patientdata
+
+# Local tool and secret files
+.claude/
+.env
+
+# Exports, reports and backups may hold patient data
+/Exports/
+/Reports/
+/Backups/
+*.csv
+# Keep source folders that share names with the data folders
+!/Assets/**/[Ss]essions/
+!/Assets/**/[Ii]dentity/
+
+# Test results can contain local paths
+/results*.xml
+/TestResults*.xml
+
+# Unity per-organisation policy blob
+/ProjectSettings/PackageManager.policy
+
+# Signing keys and other secrets
+.env.*
+*.pfx
+*.p12
+*.snk
+*.keystore
