@@ -46,6 +46,7 @@ namespace PhysioVR.EditorTools
         {
             PlayerSettings.companyName = "PhysioVR";
             PlayerSettings.productName = "PhysioVR";
+            PlayerSettings.bundleVersion = "0.2.0"; // stored with every session; the installer reads it
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.runInBackground = true;
             PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
@@ -59,6 +60,8 @@ namespace PhysioVR.EditorTools
             // Input System only. Takes effect the next time the Editor starts.
             var settings = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
             settings.FindProperty("activeInputHandler").intValue = 1;
+            // The app must not send anything anywhere, and this is on by default.
+            settings.FindProperty("submitAnalytics").boolValue = false;
             settings.ApplyModifiedPropertiesWithoutUndo();
         }
 

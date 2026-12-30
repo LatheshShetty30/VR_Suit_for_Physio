@@ -1,3 +1,4 @@
+using PhysioVR.Contracts;
 using Unity.XR.CoreUtils;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -6,11 +7,15 @@ using UnityEngine.UI;
 
 namespace PhysioVR.Core
 {
-    /// <summary>Headset camera, a static reference scene and the patient's message panel.</summary>
+    /// <summary>Headset camera, a static floor and the patient's message panel.</summary>
     public sealed class PatientRig : MonoBehaviour
     {
         public Camera Head { get; private set; }
+        /// <summary>The transform that device poses are relative to.</summary>
+        public Transform TrackingSpace { get; private set; }
+
         Text message;
+        Transform panel;
 
         public static PatientRig Create()
         {
@@ -28,6 +33,7 @@ namespace PhysioVR.Core
         {
             var offset = new GameObject("CameraOffset");
             offset.transform.SetParent(transform, false);
+            TrackingSpace = offset.transform;
 
             var head = new GameObject("Head") { tag = "MainCamera" };
             head.transform.SetParent(offset.transform, false);
@@ -46,13 +52,14 @@ namespace PhysioVR.Core
             origin.Origin = gameObject;
             origin.CameraFloorOffsetObject = offset;
             origin.Camera = Head;
+
             var sun = new GameObject("Light").AddComponent<Light>();
             sun.transform.SetParent(transform, false);
             sun.transform.localRotation = Quaternion.Euler(50, -30, 0);
             sun.type = LightType.Directional;
             sun.shadows = LightShadows.None;
 
-            BuildReferenceScene();
+            BuildFloor();
             BuildMessagePanel();
         }
 
@@ -64,7 +71,7 @@ namespace PhysioVR.Core
         }
 
         // A static floor grid gives a stable reference. Nothing here moves.
-        void BuildReferenceScene()
+        void BuildFloor()
         {
             var material = Resources.Load<Material>("Reference");
             for (int x = -2; x <= 2; x++)
@@ -84,19 +91,37 @@ namespace PhysioVR.Core
             var canvas = Ui.Canvas("PatientMessage", RenderMode.WorldSpace, transform);
             canvas.worldCamera = Head;
             var rect = (RectTransform)canvas.transform;
-            rect.sizeDelta = new Vector2(1000, 300);
-            rect.localScale = Vector3.one * 0.0015f;
-            rect.localPosition = new Vector3(0, 1.2f, 1.8f);
+            rect.sizeDelta = new Vector2(1100, 300);
+            panel = rect;
 
             message = Ui.Text(canvas.transform, "", 56, TextAnchor.MiddleCenter);
             Ui.Stretch(message.rectTransform);
+            PlacePanel(new Pose(new Vector3(0, 1.2f, 0), Quaternion.identity), false);
         }
 
-        /// <summary>During a session the panel moves low so it does not cover the module.</summary>
-        public void Show(string text, bool running)
+        /// <summary>
+        /// Puts the panel in front of where the patient faces now, once. During a session it sits
+        /// low and small so that it does not cover the exercise. It never follows the head.
+        /// </summary>
+        public void PlacePanel(Pose head, bool running)
         {
-            message.text = text;
-            message.canvas.transform.localPosition = new Vector3(0, running ? 0.3f : 1.2f, 1.8f);
+            var facing = ModuleBehaviour.LevelYaw(head.rotation);
+            var offset = running ? new Vector3(0, -0.65f, 2f) : new Vector3(0, 0, 1.8f);
+            var position = head.position + facing * offset;
+            panel.SetPositionAndRotation(position, Quaternion.LookRotation(position - head.position, Vector3.up));
+            panel.localScale = Vector3.one * (running ? 0.001f : 0.0015f);
+        }
+
+        /// <summary>True when the panel is more than this far to the side of where the patient faces.</summary>
+        public bool FacingAway(Pose head, float degrees)
+        {
+            var toPanel = Vector3.ProjectOnPlane(panel.position - head.position, Vector3.up);
+            return Vector3.Angle(ModuleBehaviour.LevelYaw(head.rotation) * Vector3.forward, toPanel) > degrees;
+        }
+
+        public void Show(string text)
+        {
+            if (message.text != text) message.text = text;
         }
     }
 }

@@ -9,7 +9,7 @@ public class SessionControlTests
         var session = new SessionControl();
         session.SetTracking(true);
         session.SetPatientStop(true);
-        session.SetModuleReady(true);
+        session.SetSetupComplete(true);
         return session;
     }
 
@@ -77,7 +77,7 @@ public class SessionControlTests
         session.SetTracking(true);
         Assert.IsFalse(session.Start(Actor.Therapist));
         session.SetPatientStop(true);
-        session.SetModuleReady(true);
+        session.SetSetupComplete(true);
         Assert.IsTrue(session.Start(Actor.Therapist));
         session.SetPatientStop(false);
         Assert.AreEqual(SessionState.Paused, session.State);
@@ -97,12 +97,12 @@ public class SessionControlTests
     }
 
     [Test]
-    public void NeedsAModuleToStartAndLocksTheChoiceWhileInSession()
+    public void NeedsSetupToStartAndLocksTheChoiceWhileInSession()
     {
         var session = Tracked();
-        session.SetModuleReady(false);
+        session.SetSetupComplete(false);
         Assert.IsFalse(session.Start(Actor.Therapist));
-        session.SetModuleReady(true);
+        session.SetSetupComplete(true);
         Assert.IsTrue(session.CanChooseModule);
         session.Start(Actor.Therapist);
         Assert.IsFalse(session.CanChooseModule);
@@ -131,5 +131,16 @@ public class SessionControlTests
         Assert.IsFalse(hold.Update(true, 5));
         hold.Update(false, 0.1);
         Assert.IsTrue(hold.Update(true, 1));
+    }
+
+    [Test]
+    public void TheAppCanEndASessionButCannotStartOne()
+    {
+        var session = Tracked();
+        Assert.IsFalse(session.Finish("Time limit reached"));
+        Assert.AreEqual(SessionState.Waiting, session.State);
+        session.Start(Actor.Therapist);
+        Assert.IsTrue(session.Finish("Time limit reached"));
+        Assert.AreEqual("Time limit reached", session.LastEvent);
     }
 }

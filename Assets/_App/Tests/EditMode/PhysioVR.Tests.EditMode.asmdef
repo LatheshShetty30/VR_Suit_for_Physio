@@ -1,8 +1,27 @@
 {
   "name": "PhysioVR.Tests.EditMode",
-  "references": ["PhysioVR.Core", "UnityEngine.TestRunner", "UnityEditor.TestRunner"],
-  "includePlatforms": ["Editor"],
+  "references": [
+    "PhysioVR.Core",
+    "PhysioVR.Contracts",
+    "PhysioVR.Maths",
+    "PhysioVR.Storage",
+    "PhysioVR.Modules.NeckMobility",
+    "PhysioVR.Modules.Reach",
+    "PhysioVR.Modules.Balance",
+    "PhysioVR.Modules.Mirror",
+    "PhysioVR.Modules.Gaze",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
   "overrideReferences": true,
-  "precompiledReferences": ["nunit.framework.dll"],
-  "defineConstraints": ["UNITY_INCLUDE_TESTS"]
+  "precompiledReferences": [
+    "nunit.framework.dll",
+    "Newtonsoft.Json.dll"
+  ],
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ]
 }

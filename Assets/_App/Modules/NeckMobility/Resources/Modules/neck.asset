@@ -17,4 +17,4 @@ MonoBehaviour:
   title: Neck mobility
   sceneName: NeckMobility
   order: 1
-  therapistNote: 'Layout preview only: no measurement yet. Placeholder positions: NEEDS CLINICIAN REVIEW.'
+  therapistNote: Head angle from the starting position. Trunk movement and headset slip add error.

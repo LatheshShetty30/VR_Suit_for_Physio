@@ -1,5 +1,5 @@
 {
   "name": "PhysioVR.Core",
   "rootNamespace": "PhysioVR.Core",
-  "references": ["PhysioVR.Contracts", "Unity.InputSystem", "Unity.XR.OpenXR", "Unity.XR.CoreUtils", "UnityEngine.UI", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"]
+  "references": ["PhysioVR.Contracts", "PhysioVR.Maths", "PhysioVR.Storage", "Unity.InputSystem", "Unity.XR.OpenXR", "Unity.XR.CoreUtils", "UnityEngine.UI", "Unity.RenderPipelines.Universal.Runtime", "Unity.RenderPipelines.Core.Runtime"]
 }

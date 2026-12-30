@@ -17,4 +17,4 @@ MonoBehaviour:
   title: Shoulder and arm reach
   sceneName: Reach
   order: 2
-  therapistNote: 'Layout preview only: no measurement yet. Placeholder positions: NEEDS CLINICIAN REVIEW.'
+  therapistNote: The shoulder position is estimated, so angles are approximate.

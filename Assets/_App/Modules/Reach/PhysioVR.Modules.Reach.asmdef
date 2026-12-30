@@ -1,0 +1,1 @@
+{ "name": "PhysioVR.Modules.Reach", "rootNamespace": "PhysioVR.Modules.Reach", "references": ["PhysioVR.Contracts", "PhysioVR.Maths"] }

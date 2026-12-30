@@ -7,33 +7,31 @@ using UnityEngine.SceneManagement;
 
 namespace PhysioVR.Core
 {
-    /// <summary>Loads the chosen module scene and passes session changes on to it.</summary>
+    /// <summary>Finds the modules and loads the chosen one's scene.</summary>
     public sealed class ModuleHost : MonoBehaviour
     {
-        public IReadOnlyList<ModuleDefinition> Modules { get; private set; }
-        public ModuleDefinition Selected { get; private set; }
-        public bool Ready => active != null && !loading;
-
-        IModule active;
+        IReadOnlyList<ModuleDefinition> modules;
         Scene scene;
         bool loading;
-        SessionState last = SessionState.Waiting;
+
+        public IReadOnlyList<ModuleDefinition> Modules => modules ?? (modules = FindModules());
+        public ModuleDefinition Selected { get; private set; }
+        public IModule Module { get; private set; }
+        public bool Ready => Module != null && !loading;
 
         public static IReadOnlyList<ModuleDefinition> FindModules() =>
             Resources.LoadAll<ModuleDefinition>("Modules").OrderBy(m => m.order).ThenBy(m => m.id).ToList();
 
-        void Awake() => Modules = FindModules();
-
         public void Select(ModuleDefinition module)
         {
-            if (loading || module == null || (module == Selected && active != null)) return;
+            if (loading || module == null || (module == Selected && Module != null)) return;
             StartCoroutine(Load(module));
         }
 
         IEnumerator Load(ModuleDefinition module)
         {
             loading = true;
-            active = null;
+            Module = null;
             Selected = module;
             if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
 
@@ -42,22 +40,12 @@ namespace PhysioVR.Core
             {
                 yield return operation;
                 scene = SceneManager.GetSceneByName(module.sceneName);
-                active = scene.GetRootGameObjects()
+                Module = scene.GetRootGameObjects()
                     .Select(root => root.GetComponent<IModule>())
                     .FirstOrDefault(found => found != null);
             }
-            if (active == null) Debug.LogError($"Module '{module.id}' has no loadable scene with an IModule.");
+            if (Module == null) Debug.LogError($"Module '{module.id}' has no loadable scene with an IModule.");
             loading = false;
-        }
-
-        public void Follow(SessionState state, Pose eyes)
-        {
-            if (state == last) return;
-            if (state == SessionState.Running && last == SessionState.Paused) active?.Resume();
-            else if (state == SessionState.Running) active?.Begin(eyes);
-            else if (state == SessionState.Paused) active?.Pause();
-            else if (state == SessionState.Stopped) active?.Stop();
-            last = state;
         }
     }
 }

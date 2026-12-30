@@ -17,4 +17,4 @@ MonoBehaviour:
   title: Gaze stabilisation
   sceneName: Gaze
   order: 5
-  therapistNote: 'Layout preview only: no measurement yet. Placeholder positions: NEEDS CLINICIAN REVIEW.'
+  therapistNote: Measures head movement only. Eye movement is not measured.

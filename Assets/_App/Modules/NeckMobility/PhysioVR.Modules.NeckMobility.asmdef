@@ -1,0 +1,1 @@
+{ "name": "PhysioVR.Modules.NeckMobility", "rootNamespace": "PhysioVR.Modules.NeckMobility", "references": ["PhysioVR.Contracts", "PhysioVR.Maths"] }

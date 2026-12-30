@@ -17,4 +17,4 @@ MonoBehaviour:
   title: Virtual mirror
   sceneName: Mirror
   order: 4
-  therapistNote: 'Layout preview only: no measurement yet. Placeholder positions: NEEDS CLINICIAN REVIEW.'
+  therapistNote: Shows a mirrored copy of the healthy hand's controller.

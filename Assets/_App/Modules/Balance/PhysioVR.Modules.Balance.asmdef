@@ -1,0 +1,1 @@
+{ "name": "PhysioVR.Modules.Balance", "rootNamespace": "PhysioVR.Modules.Balance", "references": ["PhysioVR.Contracts", "PhysioVR.Maths"] }

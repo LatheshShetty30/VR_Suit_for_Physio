@@ -49,3 +49,10 @@
 *.p12
 *.snk
 *.keystore
+
+# The same files anywhere, in case a data folder is made inside the project
+patients.bin*
+datapath.txt
+report-P-*.html
+PhysioVR-backup-*.zip
+*-P-????????.json

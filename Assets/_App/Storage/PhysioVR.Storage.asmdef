@@ -1,0 +1,1 @@
+{ "name": "PhysioVR.Storage", "rootNamespace": "PhysioVR.Storage", "references": ["PhysioVR.Contracts"] }

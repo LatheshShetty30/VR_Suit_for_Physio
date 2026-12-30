@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-using PhysioVR.Contracts;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -9,26 +7,32 @@ using UnityEngine.UI;
 
 namespace PhysioVR.Core
 {
-    /// <summary>The PC monitor: session buttons, status and a live view of what the patient faces.</summary>
+    /// <summary>
+    /// The PC monitor. Left: live view, status and the session buttons, always visible.
+    /// Right: tabs for the patient, exercise, calibration, ratings and records.
+    /// </summary>
     public sealed class TherapistScreen : MonoBehaviour
     {
         const float SpectatorInterval = 1f / 30f;
 
         SessionControl session;
-        Transform head;
+        Transform head, root;
         Camera spectator;
         RenderTexture view;
         Button start, pause, resume, stop, reset;
         Text status;
-        ModuleHost modules;
-        readonly Dictionary<ModuleDefinition, Button> moduleButtons = new Dictionary<ModuleDefinition, Button>();
         float nextSpectatorFrame;
 
-        public static TherapistScreen Create(SessionControl session, Camera head, ModuleHost modules = null)
+        Station station;
+        Panel[] panels;
+        Button[] tabs;
+        int current, revision = -1;
+        SessionState lastState;
+
+        public static TherapistScreen Create(SessionControl session, Camera head)
         {
             var screen = new GameObject("TherapistScreen").AddComponent<TherapistScreen>();
             screen.session = session;
-            screen.modules = modules;
             screen.head = head.transform;
             screen.Build(head);
             return screen;
@@ -61,44 +65,62 @@ namespace PhysioVR.Core
             var scaler = canvas.gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             canvas.gameObject.AddComponent<GraphicRaycaster>();
-            var root = canvas.transform;
+            root = canvas.transform;
 
-            Ui.Place(Ui.Text(root, "PhysioVR: therapist screen (prototype, not a medical device)", 28, TextAnchor.UpperLeft).rectTransform, 30, 20, 1200, 40);
+            Ui.Label(root, 20, 12, 1200, 30, "PhysioVR: therapist screen (prototype, not a medical device)", 22);
 
-            var live = Ui.Rect("LiveView", root).gameObject.AddComponent<RawImage>();
+            var live = Ui.Area("LiveView", root, 20, 46, 480, 270).gameObject.AddComponent<RawImage>();
             live.texture = view;
             live.raycastTarget = false;
-            Ui.Place(live.rectTransform, 30, 80, 640, 360);
 
-            status = Ui.Text(root, "", 24, TextAnchor.UpperLeft);
-            Ui.Place(status.rectTransform, 700, 80, 550, 380);
-            status.fontSize = 20;
+            status = Ui.Label(root, 20, 320, 480, 226, "", 15);
+            status.verticalOverflow = VerticalWrapMode.Overflow; // a warning must never be cut off
 
-            start = Place(Ui.Button(root, "Start therapy", new Color(0.13f, 0.50f, 0.25f), () => session.Start(Actor.Therapist)), 30);
-            pause = Place(Ui.Button(root, "Pause", new Color(0.55f, 0.40f, 0.05f), () => session.Pause(Actor.Therapist)), 270);
-            resume = Place(Ui.Button(root, "Resume", new Color(0.13f, 0.38f, 0.55f), () => session.Resume(Actor.Therapist)), 510);
-            stop = Place(Ui.Button(root, "STOP (Esc)", new Color(0.70f, 0.12f, 0.12f), () => session.Stop(Actor.Therapist)), 750);
-            reset = Place(Ui.Button(root, "New session", new Color(0.30f, 0.32f, 0.36f), () => session.Reset(Actor.Therapist)), 990);
-
-            if (modules != null) BuildModuleButtons(root);
+            start = Ui.Button(root, 20, 548, 235, 70, "Start therapy", Ui.Green, () => session.Start(Actor.Therapist), 22);
+            pause = Ui.Button(root, 265, 548, 112, 70, "Pause", Ui.Amber, () => session.Pause(Actor.Therapist), 20);
+            resume = Ui.Button(root, 388, 548, 112, 70, "Resume", Ui.Blue, () => session.Resume(Actor.Therapist), 20);
+            stop = Ui.Button(root, 20, 628, 345, 80, "STOP (Esc)", Ui.Red, () => session.Stop(Actor.Therapist), 28);
+            reset = Ui.Button(root, 375, 628, 125, 80, "New session", Ui.Grey, () => session.Reset(Actor.Therapist), 18);
         }
 
-        void BuildModuleButtons(Transform root)
+        internal void Attach(Station attached)
         {
-            Ui.Place(Ui.Text(root, "Module", 24, TextAnchor.UpperLeft).rectTransform, 30, 572, 300, 30);
-            float width = Mathf.Min(240, 1220f / Mathf.Max(1, modules.Modules.Count));
-            for (int i = 0; i < modules.Modules.Count; i++)
+            station = attached;
+            panels = new Panel[]
             {
-                var module = modules.Modules[i];
-                var button = Ui.Button(root, module.title, Color.white, () =>
-                {
-                    if (session.CanChooseModule) modules.Select(module);
-                });
-                button.GetComponentInChildren<Text>().fontSize = 18;
-                Ui.Place((RectTransform)button.transform, 30 + i * width, 608, width - 10, 70);
-                moduleButtons[module] = button;
+                new PatientPanel(), new ExercisePanel(), new CalibratePanel(), new RatingsPanel(), new RecordsPanel(),
+            };
+            tabs = new Button[panels.Length];
+            for (int i = 0; i < panels.Length; i++)
+            {
+                int index = i;
+                tabs[i] = Ui.Button(root, 520 + i * 149, 46, 144, 40, panels[i].Title, Ui.Grey, () => ShowTab(index));
+                panels[i].Station = station;
+                panels[i].Root = Ui.Area(panels[i].Title + "Panel", root, 520, 96, 740, 612);
+                panels[i].Build();
             }
+            ShowTab(0);
+        }
+
+        public void ShowTab(string title)
+        {
+            for (int i = 0; panels != null && i < panels.Length; i++)
+                if (string.Equals(panels[i].Title, title, System.StringComparison.OrdinalIgnoreCase)) ShowTab(i);
+        }
+
+        void ShowTab(int index)
+        {
+            // A capture left running would record the next exercise as a "comfortable range".
+            if (!(panels[index] is CalibratePanel)) station.Neck.Cancel();
+            current = index;
+            for (int i = 0; i < panels.Length; i++)
+            {
+                panels[i].Root.gameObject.SetActive(i == index);
+                tabs[i].image.color = i == index ? Ui.Blue : Ui.Grey;
+            }
+            panels[index].Redraw();
         }
 
         // The therapist screen listens to the PC mouse and nothing else. The default UI actions
@@ -116,12 +138,6 @@ namespace PhysioVR.Core
             actions.Enable();
         }
 
-        static Button Place(Button button, float x)
-        {
-            Ui.Place((RectTransform)button.transform, x, 470, 220, 80);
-            return button;
-        }
-
         Camera NewDesktopCamera(string name)
         {
             var go = new GameObject(name);
@@ -132,6 +148,7 @@ namespace PhysioVR.Core
             return camera;
         }
 
+        /// <param name="details">New status text, or null to keep the old one.</param>
         public void Refresh(string details)
         {
             start.interactable = session.CanStart;
@@ -139,12 +156,16 @@ namespace PhysioVR.Core
             resume.interactable = session.CanResume;
             stop.interactable = session.CanStop;
             reset.interactable = session.CanReset;
-            status.text = details;
-            foreach (var pair in moduleButtons)
-            {
-                pair.Value.interactable = session.CanChooseModule;
-                pair.Value.image.color = modules.Selected == pair.Key ? new Color(0.13f, 0.45f, 0.65f) : new Color(0.30f, 0.32f, 0.36f);
-            }
+            if (details != null) status.text = details;
+            if (station == null) return;
+
+            // Jump to the ratings when a session ends, so the after-session rating is not forgotten.
+            if (session.State != lastState && session.State == SessionState.Stopped) ShowTab(3);
+            bool changed = station.Clinic.Revision != revision || session.State != lastState;
+            lastState = session.State;
+            revision = station.Clinic.Revision;
+            if (changed) panels[current].Redraw();
+            else if (details != null) panels[current].Tick();
         }
 
         void LateUpdate()
