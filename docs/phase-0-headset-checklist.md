@@ -7,7 +7,7 @@ Setup: connect the headset with Link, set Meta Horizon Link as the OpenXR runtim
 3. The PC window shows the therapist screen, not a copy of the headset image, and all buttons stay visible and clickable while the headset is worn.
 4. The PC live view follows head turns.
 5. Rest the mouse over "Start therapy", then press A, B, X, Y, both triggers and grips: nothing starts. Repeat over "Resume" while paused and "New session" after a stop.
-6. "Start therapy" on the PC starts the session and the timer.
+6. "Start therapy" stays disabled until a module is chosen. It then starts the session and the timer, and the module appears around where you are facing. Repeat for all five modules: note anything too high, low, far or near.
 7. Holding B or Y stops it. No headset button can restart it.
 8. Taking the headset off pauses it; putting it back on does not resume it.
 9. Escape on the PC stops it.

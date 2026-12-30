@@ -46,6 +46,12 @@ namespace PhysioVR.Core
             origin.Origin = gameObject;
             origin.CameraFloorOffsetObject = offset;
             origin.Camera = Head;
+            var sun = new GameObject("Light").AddComponent<Light>();
+            sun.transform.SetParent(transform, false);
+            sun.transform.localRotation = Quaternion.Euler(50, -30, 0);
+            sun.type = LightType.Directional;
+            sun.shadows = LightShadows.None;
+
             BuildReferenceScene();
             BuildMessagePanel();
         }
@@ -86,6 +92,11 @@ namespace PhysioVR.Core
             Ui.Stretch(message.rectTransform);
         }
 
-        public void Show(string text) => message.text = text;
+        /// <summary>During a session the panel moves low so it does not cover the module.</summary>
+        public void Show(string text, bool running)
+        {
+            message.text = text;
+            message.canvas.transform.localPosition = new Vector3(0, running ? 0.3f : 1.2f, 1.8f);
+        }
     }
 }

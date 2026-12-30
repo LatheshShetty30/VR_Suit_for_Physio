@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.XR;
@@ -17,6 +18,7 @@ namespace PhysioVR.Core
         readonly List<XRDisplaySubsystem> displays = new List<XRDisplaySubsystem>();
         PatientRig rig;
         TherapistScreen screen;
+        ModuleHost modules;
         InputAction patientStop;
         HoldToConfirm patientHold;
         float smoothedFrameTime;
@@ -28,7 +30,8 @@ namespace PhysioVR.Core
             // Caps the desktop-only case; the XR runtime paces frames when a headset is running.
             Application.targetFrameRate = 90;
             rig = PatientRig.Create();
-            screen = TherapistScreen.Create(session, rig.Head);
+            modules = gameObject.AddComponent<ModuleHost>();
+            screen = TherapistScreen.Create(session, rig.Head, modules);
             patientHold = new HoldToConfirm(patientStopHoldSeconds);
 
             patientStop = new InputAction("PatientStop", InputActionType.Button);
@@ -38,6 +41,7 @@ namespace PhysioVR.Core
 
             var screenshot = Argument("-screenshot");
             if (screenshot != null) StartCoroutine(CaptureAndQuit(screenshot));
+            if (float.TryParse(Argument("-vrcheck"), out float seconds)) StartCoroutine(VrCheck(seconds));
         }
 
         void Update()
@@ -50,9 +54,15 @@ namespace PhysioVR.Core
             if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) session.Stop(Actor.Therapist);
             if (patientHold.Update(session.CanStop && patientStop.IsPressed(), Time.unscaledDeltaTime)) session.Stop(Actor.Patient);
             session.Tick(Time.unscaledDeltaTime);
+            // While the headset sleeps, nothing paces the loop (targetFrameRate is ignored in XR).
+            // No headset runs above 200 Hz, so a frame this short means it can safely wait.
+            if (Time.unscaledDeltaTime < 0.005f) System.Threading.Thread.Sleep(8);
+            session.SetModuleReady(modules.Ready);
+            var head = rig.Head.transform;
+            modules.Follow(session.State, new Pose(head.position, head.rotation));
 
             smoothedFrameTime = Mathf.Lerp(smoothedFrameTime, Time.unscaledDeltaTime, 0.05f);
-            rig.Show(PatientMessage());
+            rig.Show(PatientMessage(), session.State == SessionState.Running);
             screen.Refresh(Details());
         }
 
@@ -93,7 +103,10 @@ namespace PhysioVR.Core
             string warnings = "";
             if (!Application.isFocused) warnings += "\nWINDOW NOT FOCUSED: click here before using Esc";
             if (session.TrackingOk && !presenceReported) warnings += "\nNo presence sensor: check the headset is worn";
-            return $"State: {session.State}\n{session.LastEvent}\n\n" +
+            var module = modules.Selected;
+            string chosen = module == null ? "none, choose one below" : module.title;
+            string note = module == null ? "" : "\n" + module.therapistNote;
+            return $"Module: {chosen}{note}\n\nState: {session.State}\n{session.LastEvent}\n\n" +
                    $"Active time: {(int)time.TotalMinutes:00}:{time.Seconds:00}\n\n" +
                    $"VR display: {(xr ? "running" : "not running")}\n" +
                    $"Headset: {(session.TrackingOk ? "ready" : "NOT READY, start is disabled")}\n" +
@@ -108,10 +121,47 @@ namespace PhysioVR.Core
             return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         }
 
-        // Developer check of the desktop screen: -screenshot <file.png>
+        // Developer check with a headset: -vrcheck <seconds> [-module <id>] logs once a second, then quits.
+        IEnumerator VrCheck(float seconds)
+        {
+            var wanted = Argument("-module");
+            foreach (var module in modules.Modules)
+                if (module.id == wanted) modules.Select(module);
+
+            for (int second = 1; second <= seconds; second++)
+            {
+                yield return new WaitForSecondsRealtime(1);
+                SubsystemManager.GetSubsystems(displays);
+                bool xr = displays.Count > 0 && displays[0].running;
+                if (!xr || !displays[0].TryGetDisplayRefreshRate(out float hz)) hz = 0;
+                var head = rig.Head.transform;
+                Debug.Log($"VRCHECK t={second} xr={xr} hz={hz:0} fps={1f / smoothedFrameTime:0} " +
+                          $"headsetReady={session.TrackingOk} focused={OpenXRUtility.IsSessionFocused} presenceSensor={presenceReported} " +
+                          $"left={ControllerReady(XRNode.LeftHand)} right={ControllerReady(XRNode.RightHand)} " +
+                          $"devices=[{string.Join(", ", UnityEngine.InputSystem.InputSystem.devices.Select(d => d.layout))}] " +
+                          $"eyeHeight={head.position.y:0.00} yaw={head.eulerAngles.y:0} state={session.State} canStart={session.CanStart}");
+            }
+            Application.Quit();
+        }
+
+        // Developer check of the desktop screen: -screenshot <file.png> [-module <id>]
         IEnumerator CaptureAndQuit(string path)
         {
-            yield return new WaitForSecondsRealtime(5);
+            yield return new WaitForSecondsRealtime(3);
+            var wanted = Argument("-module");
+            foreach (var module in modules.Modules)
+                if (module.id == wanted) modules.Select(module);
+            yield return new WaitForSecondsRealtime(2);
+            // Never shift the camera of someone wearing a headset.
+            if (wanted != null && !XRSettings.isDeviceActive)
+            {
+                // Layout preview with no headset: a typical seated eye height, for the picture only.
+                var head = rig.Head.transform;
+                head.parent.localPosition = new Vector3(0, 1.2f, 0); // the pose driver owns the head itself
+                foreach (var root in UnityEngine.SceneManagement.SceneManager.GetSceneByName(modules.Selected.sceneName).GetRootGameObjects())
+                    root.GetComponent<PhysioVR.Contracts.IModule>()?.Begin(new Pose(head.position, head.rotation));
+                yield return new WaitForSecondsRealtime(1);
+            }
             ScreenCapture.CaptureScreenshot(path);
             yield return new WaitForSecondsRealtime(2);
             Application.Quit();

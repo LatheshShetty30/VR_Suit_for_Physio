@@ -25,8 +25,12 @@ PCVR physiotherapy prototype for supervised clinic use. Not a certified medical 
 - Build: `Unity.exe -batchmode -quit -projectPath . -executeMethod PhysioVR.EditorTools.ProjectSetup.Build`
 
 ## Status
-Phase 0 built, waiting for the headset checklist (`docs/phase-0-headset-checklist.md`). Do not start Phase 1 before it passes.
-- Tested on the PC: 9 EditMode and 1 PlayMode tests, Windows build, therapist screen with no headset.
-- Untested: everything on a headset.
-- MIT licensed. The repository is private until the owner makes it public.
-- The therapist screen must stay mouse-only: default UI actions let a patient trigger press Start (covered by the PlayMode test).
+Five module scenes exist as static layouts (`Assets/_App/Modules`); no measurement logic. Phase 0 headset checklist not yet completed.
+- Tested on the PC: EditMode and PlayMode tests, Windows build.
+- Seen in a run with a Quest 3S (from logs and the PC window, not by a person in the headset): OpenXR session starts over Link at 72 Hz, therapist screen stays on the PC.
+- Untested: what the patient sees, floor height, controllers and the stop button, comfort, frame rate during a session.
+- MIT licensed, public repository.
+- The therapist screen must stay mouse-only: default UI actions let a patient trigger press Start (covered by a PlayMode test).
+
+## Adding a module
+A folder under `Assets/_App/Modules` with a scene (one `IModule` on a root object) and a `ModuleDefinition` in a `Resources/Modules` folder. The core and build pick it up. `Editor/ModuleScenes.cs` only creates missing scenes, so hand edits are kept.

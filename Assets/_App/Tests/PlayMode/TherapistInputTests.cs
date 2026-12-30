@@ -22,6 +22,7 @@ public class TherapistInputTests : InputTestFixture
         var session = new SessionControl();
         session.SetTracking(true);
         session.SetPatientStop(true);
+        session.SetModuleReady(true);
         var camera = new GameObject("Head").AddComponent<Camera>();
         var screen = TherapistScreen.Create(session, camera);
         yield return null;

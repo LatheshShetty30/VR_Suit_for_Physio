@@ -9,6 +9,7 @@ public class SessionControlTests
         var session = new SessionControl();
         session.SetTracking(true);
         session.SetPatientStop(true);
+        session.SetModuleReady(true);
         return session;
     }
 
@@ -76,6 +77,7 @@ public class SessionControlTests
         session.SetTracking(true);
         Assert.IsFalse(session.Start(Actor.Therapist));
         session.SetPatientStop(true);
+        session.SetModuleReady(true);
         Assert.IsTrue(session.Start(Actor.Therapist));
         session.SetPatientStop(false);
         Assert.AreEqual(SessionState.Paused, session.State);
@@ -92,6 +94,18 @@ public class SessionControlTests
         Assert.IsFalse(Readiness.HeadsetReady(true, false, true, full));
         Assert.IsFalse(Readiness.HeadsetReady(true, true, false, full));
         Assert.IsFalse(Readiness.HeadsetReady(true, true, true, InputTrackingState.Rotation));
+    }
+
+    [Test]
+    public void NeedsAModuleToStartAndLocksTheChoiceWhileInSession()
+    {
+        var session = Tracked();
+        session.SetModuleReady(false);
+        Assert.IsFalse(session.Start(Actor.Therapist));
+        session.SetModuleReady(true);
+        Assert.IsTrue(session.CanChooseModule);
+        session.Start(Actor.Therapist);
+        Assert.IsFalse(session.CanChooseModule);
     }
 
     [Test]

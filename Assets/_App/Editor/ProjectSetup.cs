@@ -1,4 +1,6 @@
 using System.IO;
+using System.Linq;
+using PhysioVR.Contracts;
 using PhysioVR.Core;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -35,6 +37,8 @@ namespace PhysioVR.EditorTools
             ConfigureRendering();
             ConfigureXr();
             CreateBootScene();
+            ModuleScenes.CreateMissing();
+            RegisterScenes();
             AssetDatabase.SaveAssets();
         }
 
@@ -124,7 +128,20 @@ namespace PhysioVR.EditorTools
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             new GameObject("App").AddComponent<AppBootstrap>();
             EditorSceneManager.SaveScene(scene, BootScene);
-            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(BootScene, true) };
+        }
+
+        // Boot first, then the scene of every module definition, so a new module needs no edit here.
+        static string[] RegisterScenes()
+        {
+            var moduleScenes = AssetDatabase.FindAssets("t:ModuleDefinition")
+                .Select(guid => AssetDatabase.LoadAssetAtPath<ModuleDefinition>(AssetDatabase.GUIDToAssetPath(guid)))
+                .OrderBy(module => module.order)
+                .Select(module => AssetDatabase.FindAssets($"t:Scene {module.sceneName}")
+                    .Select(AssetDatabase.GUIDToAssetPath)
+                    .Single(path => Path.GetFileNameWithoutExtension(path) == module.sceneName));
+            var scenes = new[] { BootScene }.Concat(moduleScenes).ToArray();
+            EditorBuildSettings.scenes = scenes.Select(path => new EditorBuildSettingsScene(path, true)).ToArray();
+            return scenes;
         }
 
         [MenuItem("PhysioVR/2. Build Windows app")]
@@ -132,7 +149,7 @@ namespace PhysioVR.EditorTools
         {
             var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
             {
-                scenes = new[] { BootScene },
+                scenes = RegisterScenes(),
                 locationPathName = Output,
                 target = BuildTarget.StandaloneWindows64,
             });

@@ -8,7 +8,7 @@ A Windows PCVR physiotherapy prototype (Unity, OpenXR, Meta Quest over Link), us
 Neck mobility, shoulder and arm reach, balance, virtual mirror therapy, gaze stabilisation. See [the plan](docs/plan.md).
 
 ## Current state
-Phase 0: project setup, therapist screen and therapist-controlled session start. No modules yet. Not yet confirmed on a headset.
+Therapist screen, therapist-controlled session start and a first static layout for each of the five modules. No measurement yet. Not yet confirmed by a person wearing the headset.
 
 ## Requirements
 - Windows 10 or 11, a VR-capable GPU

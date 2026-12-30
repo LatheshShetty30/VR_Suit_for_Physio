@@ -17,7 +17,10 @@ namespace PhysioVR.Core
 
         public bool PatientStopOk { get; private set; }
 
-        public bool CanStart => State == SessionState.Waiting && TrackingOk && PatientStopOk;
+        public bool ModuleReady { get; private set; }
+
+        public bool CanStart => State == SessionState.Waiting && TrackingOk && PatientStopOk && ModuleReady;
+        public bool CanChooseModule => State == SessionState.Waiting;
         public bool CanResume => State == SessionState.Paused && TrackingOk && PatientStopOk;
         public bool CanPause => State == SessionState.Running;
         public bool CanStop => State == SessionState.Running || State == SessionState.Paused;
@@ -66,6 +69,8 @@ namespace PhysioVR.Core
             PatientStopOk = available;
             if (!available && State == SessionState.Running) Move(SessionState.Paused, "Paused: no controller for the patient to stop with");
         }
+
+        public void SetModuleReady(bool ready) => ModuleReady = ready;
 
         public void Tick(double seconds)
         {

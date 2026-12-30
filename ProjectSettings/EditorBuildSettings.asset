@@ -8,6 +8,21 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_App/Scenes/Boot.unity
     guid: 92c986efbf30ca642bae56244b82d7f0
+  - enabled: 1
+    path: Assets/_App/Modules/NeckMobility/NeckMobility.unity
+    guid: ba7fa1d4cb04eef4abef40a5961ebcd7
+  - enabled: 1
+    path: Assets/_App/Modules/Reach/Reach.unity
+    guid: 1ac0fcc0741268641b27f30f0788ce96
+  - enabled: 1
+    path: Assets/_App/Modules/Balance/Balance.unity
+    guid: b917d60874dc2dc4a98bf9900ade7602
+  - enabled: 1
+    path: Assets/_App/Modules/Mirror/Mirror.unity
+    guid: 72ffe43a6d77bc543a1d95aec437ff9e
+  - enabled: 1
+    path: Assets/_App/Modules/Gaze/Gaze.unity
+    guid: c3e1efa2a285c024699b55f046f041cd
   m_configObjects:
     com.unity.xr.management.loader_settings: {fileID: 11400000, guid: bb86338e65888df4a839ad686d81b197, type: 2}
     com.unity.xr.openxr.settings4: {fileID: 11400000, guid: 4abea5275e102ea4dacb62b14a373019, type: 2}
