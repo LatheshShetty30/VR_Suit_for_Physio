@@ -28,5 +28,5 @@ PCVR physiotherapy prototype for supervised clinic use. Not a certified medical 
 Phase 0 built, waiting for the headset checklist (`docs/phase-0-headset-checklist.md`). Do not start Phase 1 before it passes.
 - Tested on the PC: 9 EditMode and 1 PlayMode tests, Windows build, therapist screen with no headset.
 - Untested: everything on a headset.
-- No LICENSE yet; the owner chooses one before the repository goes public.
+- MIT licensed. The repository is private until the owner makes it public.
 - The therapist screen must stay mouse-only: default UI actions let a patient trigger press Start (covered by the PlayMode test).

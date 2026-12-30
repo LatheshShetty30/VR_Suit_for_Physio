@@ -20,3 +20,6 @@ Open the project in Unity, then run **PhysioVR > 1. Configure project** and **Ph
 
 ## Patient data
 The app will store data only on the local PC. Never add patient data to this repository.
+
+## License
+[MIT](LICENSE). Unity and its packages have their own licenses and are not covered by it.
