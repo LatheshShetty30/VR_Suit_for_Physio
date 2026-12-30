@@ -25,10 +25,11 @@ PCVR physiotherapy prototype for supervised clinic use. Not a certified medical 
 - Build: `Unity.exe -batchmode -quit -projectPath . -executeMethod PhysioVR.EditorTools.ProjectSetup.Build`
 
 ## Status
-Five module scenes exist as static layouts (`Assets/_App/Modules`); no measurement logic. Phase 0 headset checklist not yet completed.
+Phase 0 passed the owner's headset check on a Quest 3S (2026-12-30). Five module scenes exist as static layouts (`Assets/_App/Modules`); no measurement logic. Next: Phase 1.
 - Tested on the PC: EditMode and PlayMode tests, Windows build.
-- Seen in a run with a Quest 3S (from logs and the PC window, not by a person in the headset): OpenXR session starts over Link at 72 Hz, therapist screen stays on the PC.
-- Untested: what the patient sees, floor height, controllers and the stop button, comfort, frame rate during a session.
+- Confirmed on the headset: the owner ran the Phase 0 checks and reported they worked as intended. Controller dropouts in the log were from putting both down to use the mouse (one held controller is enough).
+- Open: the log showed below 68 fps on a 72 Hz headset for 21 of 181 seconds (lowest 43). Cause unknown.
+- Untested: long sessions, comfort over time, other headsets.
 - MIT licensed, public repository.
 - The therapist screen must stay mouse-only: default UI actions let a patient trigger press Start (covered by a PlayMode test).
 
