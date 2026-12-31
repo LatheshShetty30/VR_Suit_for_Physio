@@ -1,21 +1,36 @@
 # Gaze stabilisation: what is measured
 
-The patient is asked to look at a letter E that stays fixed in the room while turning or nodding the head
-to a beat. The app measures **how the head moves, and nothing else**.
+The patient follows a ball that sweeps side to side, or up and down, turning or nodding the head with it.
+The app measures **how the head moves, and nothing else**.
+
+**This is not the same exercise as holding the gaze on a still target.** Here the head and eyes move together with the
+target, which is usually called VOR cancellation; gaze stabilisation (VOR x1) keeps the target still and the eyes turn
+against the head. Whether this is the right exercise for a patient NEEDS CLINICIAN REVIEW.
 
 **Eye movement and fixation are not measured.** The app has no eye tracking data. It cannot tell whether the
-patient looked at the letter, whether the letter looked steady or blurred, or how well any reflex works. Good head
+patient looked at the ball, whether it looked steady or blurred, or how well any reflex works. Good head
 numbers do not mean the exercise was done as asked. The patient's own symptom rating before and after the session
 is recorded by the app separately. This is a prototype, not a medical device.
 
 ## Set-up
 
-- The middle of the letter is at the height of the eyes when the session starts, straight ahead, at the chosen
-  distance. It never moves, even if the patient does.
-- The letter is drawn 2 degrees high as seen from the start position, whatever the distance:
-  height = 2 x distance x tan(1 degree), about 5 cm at 1.5 m. It is not a vision test. This size is fixed in the
-  code and, like every parameter default, NEEDS CLINICIAN REVIEW.
-- There is one tick at each end of the swing, so two per cycle. The first comes half a cycle after the set starts.
+- The ball starts at the height of the eyes when the session starts, straight ahead, at the chosen distance. It moves
+  on an arc round that starting point, whatever the patient does.
+- The sweep is the swing asked for, end to end, at the pacing frequency. It is smooth (a sine): fastest in the middle,
+  slowest at the ends. It goes right first, or up first. In rests it waits in the middle.
+- The ball is 3 degrees across as seen from the start position, whatever the distance:
+  diameter = 2 x distance x tan(1.5 degrees), about 8 cm at 1.5 m. This size is fixed in the code and, like every
+  parameter default, NEEDS CLINICIAN REVIEW.
+- There is one tick at each end of the sweep, so two per cycle, when the ball is there. The first comes half a cycle
+  after the set starts.
+
+## Feedback while moving
+
+Each completed half-cycle is compared with what was asked for: its size (the swing, end to end) and its duration (one
+tick to the next). **Head swing size and pace may be off by** (default 50 %, NEEDS CLINICIAN REVIEW) sets how far off
+it may be. When it is further off, the patient reads "Make smaller movements", "Move a little further", "Keep up with
+the ball" or "Wait for the ball", with a low sound at most every 3 seconds. Every fourth good movement in a row gives a
+ping. Nothing checks that the head is pointing at the ball, only how big each movement is and how long it takes.
 
 ## From headset to angle and speed
 
@@ -72,6 +87,8 @@ limit) and `set_completed` (value: number of sets done).
 - **Highest speed is one value**, so one tracking jump can set it. The mean of the peaks is more robust.
 - **The cycle count is not a quality check.** Any swing over 3 degrees counts, even when a larger one was asked for.
   Compare the mean swing with the swing asked for. The app does not check that movements fall on the ticks.
+- **The task changed.** Module version 0.3 has a moving ball; earlier versions had a still letter (0.1 also gave no
+  feedback). Do not compare sessions across versions.
 - **Tick timing** is accurate to about one frame, plus the constant delay of the audio link.
-- **Near targets.** The eyes sit in front of the axis the head turns on, so they also shift sideways. The eye movement
-  needed to stay on a near letter is therefore larger than the head angle, and it is not calculated here.
+- **Near targets.** The eyes sit in front of the axis the head turns on, so they also shift sideways. A head that
+  points exactly at the ball has turned a little less than the ball's sweep: a few per cent at 1.5 m.

@@ -66,6 +66,10 @@ Each reaction time is also in the event log. Direction numbers there are 0 right
 - The largest shift is mostly set by where the target is. It is not the furthest the patient can lean.
 
 **Reaction time**: do not read it as a laboratory reaction time.
+
+- Since module version 0.2 a tone sounds when the target appears, so the patient reacts to sound and sight together.
+  Do not compare with sessions that had the patient sound off (volume 0, stored with each session) or came from an
+  earlier version.
 - Travel to the threshold is included. At 10 cm/s, a 1 cm threshold adds 0.1 s. Slower movement adds more,
   so a slow mover appears to react late. Compare only sessions with the same threshold.
 - Display delay: the clock starts when the app shows the target. The patient sees it later, after rendering,

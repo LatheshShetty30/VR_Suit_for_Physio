@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: mirror
   m_EditorClassIdentifier: PhysioVR.Contracts::PhysioVR.Contracts.ModuleDefinition
   id: mirror
-  version: 0.1
+  version: 0.2
   title: Virtual mirror
   sceneName: Mirror
   order: 4

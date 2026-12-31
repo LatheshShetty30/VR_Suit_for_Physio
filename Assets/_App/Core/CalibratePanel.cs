@@ -20,6 +20,7 @@ namespace PhysioVR.Core
 
         readonly List<Row> rows = new List<Row>();
         Text message;
+        bool capturing;
         Button neck;
 
         public override void Build()
@@ -46,6 +47,11 @@ namespace PhysioVR.Core
             Add(338, "Look up", 1, 90, c => c.ComfortPitchUpDeg, (c, v) => c.ComfortPitchUpDeg = v);
             Add(380, "Look down", 1, 90, c => c.ComfortPitchDownDeg, (c, v) => c.ComfortPitchDownDeg = v);
             neck = Ui.Button(Root, 410, 428, 260, 44, "Start neck capture", Ui.Blue, ToggleNeck);
+            Ui.Button(Root, 0, 428, 260, 44, "Play test sound", Ui.Grey, () =>
+            {
+                Station.Sound(Cue.Success);
+                message.text = "Test sound played. Ask the patient whether they heard it.";
+            });
             message = Ui.Label(Root, 0, 488, 740, 100, "", 17);
         }
 
@@ -107,23 +113,30 @@ namespace PhysioVR.Core
         void ToggleNeck()
         {
             if (!Usable) return;
-            if (Station.Neck.Active)
+            var capture = Station.Neck;
+            if (capture.Active)
             {
-                var capture = Station.Neck;
                 bool small = Math.Min(Math.Min(capture.Left, capture.Right), Math.Min(capture.Up, capture.Down)) < 5;
-                capture.Finish(Clinic.Calibration);
-                Clinic.SaveCalibration();
-                message.text = small
-                    ? "Saved, but one direction is under 5 degrees. Targets will be limited to it: repeat the capture if that is wrong."
-                    : "Neck range saved.";
+                capturing = false;
+                if (!capture.Finish(Clinic.Calibration)) message.text = "Cancelled during the countdown. Nothing was changed.";
+                else
+                {
+                    Clinic.SaveCalibration();
+                    var c = Clinic.Calibration;
+                    message.text = $"Saved: left {c.ComfortYawLeftDeg:0}, right {c.ComfortYawRightDeg:0}, up {c.ComfortPitchUpDeg:0}, " +
+                                   $"down {c.ComfortPitchDownDeg:0} degrees. Targets will not go further than this." +
+                                   (small ? "\nOne is under 5 degrees: repeat the capture if that is wrong." : "");
+                }
             }
             else if (!Station.Session.TrackingOk) message.text = "The headset is not ready: is the patient wearing it?";
             else
             {
-                Station.Neck.Start(Station.Frame.Head, Clinic.Patient.Id);
-                message.text = "Turn left and right, then look up and down, only as far as is comfortable. Then press Finish.";
+                capture.Start(Clinic.Limits.CountdownSeconds, Clinic.Patient.Id);
+                capturing = true;
             }
-            Ui.Caption(neck, Station.Neck.Active ? "Finish neck capture" : "Start neck capture");
+            var saved = message.text;
+            Redraw();
+            message.text = capture.Active ? "Get ready: the patient sits tall and faces forward." : saved;
         }
 
         public override void Redraw()
@@ -145,8 +158,19 @@ namespace PhysioVR.Core
         public override void Tick()
         {
             var capture = Station.Neck;
-            if (capture.Active)
-                message.text = $"Capturing. Left {capture.Left:0}, right {capture.Right:0}, up {capture.Up:0}, down {capture.Down:0} degrees. Press Finish when done.";
+            if (!capture.Active)
+            {
+                if (!capturing) return;
+                // Something else ended it: the view was recentred, or the patient or session changed.
+                capturing = false;
+                message.text = "Neck capture cancelled. Nothing was changed.";
+                Ui.Caption(neck, "Start neck capture");
+                return;
+            }
+            message.text = capture.CountingDown
+                ? $"Get ready: the patient sits tall and faces forward. Starting in {Math.Ceiling(capture.CountdownLeft):0}"
+                : $"Turn, then look up and down, only as far as is comfortable. Left {capture.Left:0}, right {capture.Right:0}, " +
+                  $"up {capture.Up:0}, down {capture.Down:0} degrees. Press Finish when done.";
         }
     }
 }

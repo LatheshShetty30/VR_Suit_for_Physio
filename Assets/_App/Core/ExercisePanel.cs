@@ -6,7 +6,7 @@ namespace PhysioVR.Core
 {
     sealed class ExercisePanel : Panel
     {
-        const int Rows = 12, PerRow = 3;
+        const int Rows = 14, PerRow = 3;
 
         public override string Title => "Exercise";
 
@@ -32,11 +32,11 @@ namespace PhysioVR.Core
             for (int i = 0; i < Rows; i++)
             {
                 int row = i;
-                float y = top + 30 + i * 36;
-                labels[i] = Ui.Label(Root, 0, y + 6, 400, 28, "", 17);
-                fields[i] = Ui.Field(Root, 410, y, 100, 32, InputField.ContentType.Standard, 8);
+                float y = top + 30 + i * 30;
+                labels[i] = Ui.Label(Root, 0, y + 4, 405, 26, "", 16);
+                fields[i] = Ui.Field(Root, 410, y, 100, 28, InputField.ContentType.Standard, 8);
                 fields[i].onEndEdit.AddListener(text => Edit(row, text));
-                ranges[i] = Ui.Label(Root, 520, y + 6, 220, 28, "", 15);
+                ranges[i] = Ui.Label(Root, 520, y + 4, 220, 26, "", 15);
             }
             note = Ui.Label(Root, 0, 572, 740, 40, "", 15);
         }

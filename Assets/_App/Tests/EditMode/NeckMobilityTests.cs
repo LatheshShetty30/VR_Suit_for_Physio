@@ -19,6 +19,7 @@ public class NeckMobilityTests
     static readonly float[] Excursions = { 45, 42, 27, 33, 22, 24 };
 
     NeckMobilityModule module;
+    readonly List<Cue> cues = new List<Cue>();
     Pose eyes;
     double time;
     float yaw, pitch, roll;
@@ -39,9 +40,11 @@ public class NeckMobilityTests
         shift = Vector3.zero;
         events = new List<KeyValuePair<string, double>>();
         var log = events;
+        cues.Clear();
         module.Begin(new ModuleContext
         {
             Eyes = start,
+            Sound = cues.Add,
             Calibration = calibration ?? new Calibration(),
             Parameters = parameters.ToDictionary(p => p.key, p => p.value),
             LogEvent = (name, value) => log.Add(new KeyValuePair<string, double>(name, value)),
@@ -306,5 +309,22 @@ public class NeckMobilityTests
         Assert.AreEqual(6, Value("targets_presented"));
         Assert.AreEqual(6, Value("targets_reached"));
         Assert.AreEqual(1.875 * 45, Value("peak_speed_deg_s"), 1.5);
+    }
+
+    [Test]
+    public void SoundsSayWhatIsAskedWhenItIsThereAndHowItEnded()
+    {
+        Begin(Straight, null, ("rounds", 1), ("timeoutSeconds", 3));
+        Wait(0.2);
+        CollectionAssert.AreEqual(new[] { Cue.NewTarget }, cues);
+        Set(0, 40);
+        Wait(0.7);
+        CollectionAssert.AreEqual(new[] { Cue.NewTarget, Cue.OnTarget, Cue.Success }, cues);
+        Set(0, 0);
+        Wait(0.7);
+        Assert.AreEqual(Cue.NewTarget, cues.Last());
+        cues.Clear();
+        Wait(3.2); // the next one is never attempted
+        CollectionAssert.AreEqual(new[] { Cue.Miss }, cues);
     }
 }

@@ -20,4 +20,14 @@ namespace PhysioVR.Contracts
 
         IReadOnlyList<Metric> Metrics();
     }
+
+    /// <summary>
+    /// Optional, for something the therapist can see and the module cannot. While <see cref="ConfirmLabel"/> is
+    /// not null during an exercise, the therapist screen shows a button with that text.
+    /// </summary>
+    public interface ITherapistConfirms
+    {
+        string ConfirmLabel { get; }
+        void Confirm(); // the module acts on it in its next Tick
+    }
 }

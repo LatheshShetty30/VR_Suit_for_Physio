@@ -180,6 +180,7 @@ namespace PhysioVR.Modules.Balance
             neutralX = sway.MeanX;
             neutralZ = sway.MeanZ;
             Context.LogEvent("sway_recorded_s", swaySeconds);
+            Context.Sound(Cue.Success); // the still part is over
             Enter(Phase.Centre, time);
         }
 
@@ -197,6 +198,7 @@ namespace PhysioVR.Modules.Balance
             shiftBefore = maxShift[direction];
             if (double.IsNaN(shiftBefore)) maxShift[direction] = 0;
             Enter(Phase.Target, time);
+            Context.Sound(Cue.NewTarget);
             Context.LogEvent("target_shown", direction);
         }
 
@@ -213,8 +215,11 @@ namespace PhysioVR.Modules.Balance
                 Context.LogEvent("reaction_time_s", time - phaseStart);
             }
 
+            bool wasOn = !double.IsNaN(heldSince);
             bool hit = HeldAt(x - neutralX - excursion * dirX, z - neutralZ - excursion * dirZ, time, holdSeconds);
+            if (!wasOn && !double.IsNaN(heldSince) && !hit) Context.Sound(Cue.OnTarget); // there: now hold
             if (!hit && time - phaseStart < timeoutSeconds) return;
+            Context.Sound(hit ? Cue.Success : Cue.Miss);
             if (hit) reached++;
             Context.LogEvent(hit ? "target_reached" : "target_missed", direction);
             trial++;

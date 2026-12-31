@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: gaze
   m_EditorClassIdentifier: PhysioVR.Contracts::PhysioVR.Contracts.ModuleDefinition
   id: gaze
-  version: 0.1
+  version: 0.3
   title: Gaze stabilisation
   sceneName: Gaze
   order: 5

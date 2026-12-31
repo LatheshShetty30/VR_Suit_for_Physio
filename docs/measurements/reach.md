@@ -32,6 +32,8 @@ For distance r and arm angle θ (0 = hanging, 90 = level):
 1. The target appears once the arm is lowered, with the controller clear of the target. "Lowered" means the arm angle is
    at or below the rest angle, or the controller is back within 10 cm of where it rested at the start (if that was no
    higher than 55°, such as in the lap or on an armrest).
+   The rest angle is 50° by default: in the first headset run a hand in the lap read 36 to 48°, and a hand held forward
+   at desk height about 80°, which does not count.
 2. The controller comes within the touch radius of the target centre. The target is drawn with exactly that radius.
    It turns green and stays where it is.
 3. The arm is lowered again. The repetition counts and the next target appears.
@@ -51,10 +53,11 @@ If the affected-side controller is not tracked for a second, the instruction ask
 | `max_reach_height_m` | Largest H_y + starting eye height above the floor |
 | `max_reach_above_shoulder_cm` | Largest H_y - S_y. Negative if the hand stayed below the estimated shoulder |
 | `max_elevation_deg` | Largest angle between straight down and the line from S to H |
-| `mean_time_to_reach_s` | Mean time from a target appearing to being touched. Includes reaction time. Missed targets are left out |
+| `mean_time_to_reach_s` | Mean time from a target appearing to being touched. Includes reaction time (a tone sounds with each new target unless the volume is 0). Missed targets are left out |
 | `head_travel_cm` | Largest straight-line distance of the eyes from where they started. Not the length of the path |
 
-The largest values cover the whole exercise, including movement between targets, until the last target is finished.
+The largest values count from the moment the first target appears, including movement between targets, until the last
+target is finished.
 The arm angle is recorded only while the hand is at least half an arm length from S: with the hand close to the
 shoulder the line from S to H says little about the upper arm. A metric without data is left out.
 
@@ -83,3 +86,12 @@ off by the same amount.
   then, only the rest angle counts. The rest angle is always held at least 5° under the low target.
 - **View.** The low target is well below eye level (about 50° with default settings). The patient must bend the head to
   see it, which adds to `mean_time_to_reach_s` and `head_travel_cm`.
+
+## Rest confirmed by the therapist
+
+A bent arm in the lap can read about 60 degrees, above the rest angle. The therapist can then press **hand is in the
+lap**. The app remembers that hand position (returning within 10 cm of it counts as lowered) and, if needed, raises the
+low target to 15 degrees above the resting arm, never above the high target. Both are logged
+(`rest_confirmed_by_therapist_angle_deg`, `low_target_raised_to_deg`). **A raised low target makes the exercise
+different:** compare such sessions only with each other.
+

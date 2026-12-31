@@ -13,6 +13,7 @@ public class BalanceTests
     static readonly Pose TurnedAndShifted = new Pose(new Vector3(3, 1.1f, -2), Quaternion.Euler(30, 90, 0));
 
     BalanceModule module;
+    readonly List<Cue> cues = new List<Cue>();
     readonly List<KeyValuePair<string, double>> events = new List<KeyValuePair<string, double>>();
     Pose eyes;
     double time;
@@ -30,6 +31,7 @@ public class BalanceTests
         time = 0;
         shown = -1;
         events.Clear();
+        cues.Clear();
         module.Begin(new ModuleContext
         {
             Eyes = start,
@@ -38,7 +40,8 @@ public class BalanceTests
                 ["settleSeconds"] = settle, ["stillSeconds"] = still, ["trialsPerDirection"] = 1, ["timeoutSeconds"] = timeout,
                 ["excursionCm"] = 8, ["toleranceCm"] = 2, ["holdSeconds"] = 1, ["onsetCm"] = 1
             },
-            LogEvent = OnEvent
+            LogEvent = OnEvent,
+            Sound = cues.Add
         });
     }
 
@@ -243,5 +246,19 @@ public class BalanceTests
         Assert.AreEqual(0.06f, board.Find("Cursor").localPosition.y, 1e-4f);
         Step(100, 0);
         Assert.Less(board.Find("Cursor").localPosition.x, 0.4f, "stays on the board");
+    }
+
+    [Test]
+    public void SoundsMarkEachTargetAndItsOutcomeAndSittingStillIsSilent()
+    {
+        Begin(Upright, still: 2);
+        for (int i = 0; i < 72; i++) Step(0, 0);
+        CollectionAssert.IsEmpty(cues, "nothing disturbs the sway recording");
+        SteerToTheEnd(JumpAfterAQuarterSecond);
+        Assert.AreEqual(Cue.Success, cues[0], "the still part is over");
+        Assert.AreEqual(4, cues.Count(c => c == Cue.NewTarget));
+        Assert.AreEqual(4, cues.Count(c => c == Cue.OnTarget));
+        Assert.AreEqual(5, cues.Count(c => c == Cue.Success));
+        Assert.AreEqual(0, cues.Count(c => c == Cue.Miss));
     }
 }

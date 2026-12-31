@@ -21,6 +21,7 @@ public class MirrorTests
     double time;
     Side healthy;
     List<string> events;
+    readonly List<Cue> cues = new List<Cue>();
 
     [SetUp]
     public void SetUp() => module = new GameObject("m").AddComponent<MirrorModule>();
@@ -34,10 +35,12 @@ public class MirrorTests
         time = 0;
         healthy = affected == Side.Left ? Side.Right : Side.Left;
         events = new List<string>();
+        cues.Clear();
         module.Begin(new ModuleContext
         {
             Eyes = start,
             AffectedSide = affected,
+            Sound = cues.Add,
             Parameters = parameters.ToDictionary(p => p.key, p => p.value),
             LogEvent = (name, value) => events.Add(name)
         });
@@ -388,5 +391,14 @@ public class MirrorTests
         Assert.LessOrEqual(module.Parameters.Count, 8);
         Assert.AreEqual(module.Parameters.Count, module.Parameters.Select(p => p.Key).Distinct().Count());
         foreach (var p in module.Parameters) Assert.AreEqual(p.Default, p.Clamp(p.Default), p.Key);
+    }
+
+    [Test]
+    public void EveryCountedRepetitionSounds()
+    {
+        Begin(Plain);
+        Forward(0); Forward(0.25f); Forward(0);
+        Squeeze(1, 0); Squeeze(0, 0);
+        CollectionAssert.AreEqual(new[] { Cue.Success, Cue.Success }, cues);
     }
 }

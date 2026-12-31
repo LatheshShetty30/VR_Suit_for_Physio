@@ -6,6 +6,9 @@ namespace PhysioVR.Contracts
 {
     public enum Side { Left, Right }
 
+    /// <summary>A sound for the patient. A module asks for it; the core owns the tones and the volume.</summary>
+    public enum Cue { Tick, Go, NewTarget, OnTarget, Success, Miss, Warning, Paused, Done }
+
     /// <summary>A number the therapist can edit. Every default is a placeholder: NEEDS CLINICIAN REVIEW.</summary>
     public sealed class ParameterSpec
     {
@@ -80,6 +83,7 @@ namespace PhysioVR.Contracts
         public Side AffectedSide = Side.Left;
         public IReadOnlyDictionary<string, double> Parameters;
         public Action<string, double> LogEvent = (name, value) => { };
+        public Action<Cue> Sound = cue => { };
 
         /// <summary>The therapist's value for a parameter, kept inside its limits.</summary>
         public double Value(ParameterSpec spec) =>

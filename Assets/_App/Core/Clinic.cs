@@ -24,7 +24,9 @@ namespace PhysioVR.Core
             new ParameterSpec("stopRating", "Stop if pain or dizziness reaches", "0-10", 7, 1, 10);
         public static readonly ParameterSpec Countdown =
             new ParameterSpec("countdownSeconds", "Get-ready countdown", "s", 3, 2, 15);
-        public static readonly ParameterSpec[] CoreSpecs = { SessionMinutes, BoundaryCm, StopRating, Countdown };
+        public static readonly ParameterSpec SoundVolume =
+            new ParameterSpec("soundPercent", "Patient sound volume (0 = off)", "%", 70, 0, 100);
+        public static readonly ParameterSpec[] CoreSpecs = { SessionMinutes, BoundaryCm, StopRating, Countdown, SoundVolume };
 
         /// <summary>Meta's minimum age for using the headset.</summary>
         public const int MinimumAge = 10;
@@ -257,6 +259,7 @@ namespace PhysioVR.Core
             BoundaryRadiusM = Value(BoundaryCm) / 100,
             StopRating = (int)Math.Round(Value(StopRating)),
             CountdownSeconds = Value(Countdown),
+            SoundPercent = Value(SoundVolume),
         };
 
         public void SaveCalibration()

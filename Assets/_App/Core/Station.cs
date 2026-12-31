@@ -11,5 +11,6 @@ namespace PhysioVR.Core
         public SessionRunner Runner;
         public FrameInput Frame;
         public readonly NeckRangeCapture Neck = new NeckRangeCapture();
+        public System.Action<Cue> Sound = cue => { };
     }
 }

@@ -9,7 +9,7 @@ namespace PhysioVR.Modules.Reach
     /// Touch a target at a low, middle or high position, then lower the arm. That is one repetition.
     /// The shoulder is an assumed point fixed at the start, so angles are estimates.
     /// </summary>
-    public sealed class ReachModule : ModuleBehaviour
+    public sealed class ReachModule : ModuleBehaviour, ITherapistConfirms
     {
         enum Phase { Lower, Reach, Done }
 
@@ -19,6 +19,7 @@ namespace PhysioVR.Modules.Reach
         const float HandMarkerDiameterM = 0.04f;
         const float RestRadiusM = 0.10f;        // this close to where the hand rested at the start counts as lowered
         const double HighestRestDeg = 55;       // a hand resting in the lap or on an armrest is about 45
+        const double AboveRestDeg = 15;       // after a confirmed rest, the low target is at least this much higher
         const double LookDownDeg = 35;          // targets further below eye level than this need a cue
         const double LostAfterS = 1;
 
@@ -27,7 +28,7 @@ namespace PhysioVR.Modules.Reach
         static readonly ParameterSpec ReachPercent = new ParameterSpec("reachPercent", "Target distance, share of arm length", "%", 85, 60, 100);
         static readonly ParameterSpec ArmLength = new ParameterSpec("armLengthCm", "Arm length if not calibrated", "cm", 60, 30, 90);
         static readonly ParameterSpec RepsPerHeight = new ParameterSpec("repsPerHeight", "Repetitions per height", "", 5, 1, 20);
-        static readonly ParameterSpec RestAngle = new ParameterSpec("restAngleDeg", "Arm counts as lowered below (under low target)", "deg", 30, 10, 55);
+        static readonly ParameterSpec RestAngle = new ParameterSpec("restAngleDeg", "Arm counts as lowered below (under low target)", "deg", 50, 10, 55);
         static readonly ParameterSpec TouchRadius = new ParameterSpec("touchRadiusCm", "Target size (touch radius)", "cm", 6, 3, 12);
         static readonly ParameterSpec Timeout = new ParameterSpec("targetTimeoutS", "Time limit per target", "s", 20, 5, 120);
 
@@ -37,7 +38,8 @@ namespace PhysioVR.Modules.Reach
         readonly Vector3[] targets = new Vector3[Heights];
         Transform targetShape, handShape;
         Vector3 shoulder, restHand;
-        bool seenHand, restKnown;
+        bool seenHand, restKnown, handTracked, confirmPending;
+        double lowAngle;
         double lostSeconds;
         string lostPrompt = "";
         double armLength, restAngle, touchRadius, timeout;
@@ -54,6 +56,14 @@ namespace PhysioVR.Modules.Reach
 
         public override IReadOnlyList<ParameterSpec> Parameters => Specs;
         public override bool IsComplete => phase == Phase.Done;
+
+        public string ConfirmLabel =>
+            Content != null && phase == Phase.Lower && handTracked
+                ? $"{(Context.AffectedSide == Side.Left ? "Left" : "Right")} hand is in the lap\nNext target" : null;
+
+        public void Confirm() => confirmPending = ConfirmLabel != null;
+
+        public override void Pause() => confirmPending = false;
         public override string PatientPrompt =>
             lostSeconds >= LostAfterS && phase != Phase.Done ? lostPrompt
             : phase == Phase.Reach ? (LowTarget ? reachPrompt + "\nLook down" : reachPrompt)
@@ -74,7 +84,7 @@ namespace PhysioVR.Modules.Reach
             shoulder = Body.Shoulder(context.AffectedSide);
             double calibratedArm = context.Calibration?.ArmLengthM ?? 0;
             armLength = calibratedArm > 0 ? calibratedArm : context.Value(ArmLength) / 100;
-            // A hand resting in the lap sits near 40 degrees. The gap stops a rest counting as a reach.
+            // A hand resting in the lap measured 36 to 48 degrees on the headset. The gap stops a rest counting as a reach.
             restAngle = System.Math.Min(context.Value(RestAngle), context.Value(LowAngle) - 5);
             touchRadius = context.Value(TouchRadius) / 100;
             timeout = context.Value(Timeout);
@@ -83,14 +93,15 @@ namespace PhysioVR.Modules.Reach
             phase = Phase.Lower;
             repPending = false;
             finished = presented = reached = reps = 0;
-            targetSeconds = totalReachSeconds = headTravel = 0;
-            maxHeight = maxAboveShoulder = maxElevation = double.NaN;
+            targetSeconds = totalReachSeconds = 0;
+            maxHeight = maxAboveShoulder = maxElevation = headTravel = double.NaN;
             string side = context.AffectedSide == Side.Left ? "left" : "right";
             reachPrompt = $"Pick the orange fruit\nwith your {side} hand";
-            lowerPrompt = $"Lower your {side} arm\nto rest";
+            lowerPrompt = $"Rest your {side} hand\nin your lap";
             lostPrompt = $"Hold your {side} controller\nwhere it can be seen";
-            seenHand = restKnown = false;
+            seenHand = restKnown = handTracked = confirmPending = false;
             lostSeconds = 0;
+            lowAngle = context.Value(LowAngle);
 
             PlaceTargets(context);
             targetShape = ModuleKit.Shape(Content, "Target", PrimitiveType.Sphere, targets[0],
@@ -103,7 +114,7 @@ namespace PhysioVR.Modules.Reach
 
         void PlaceTargets(ModuleContext context)
         {
-            double low = context.Value(LowAngle), high = context.Value(HighAngle);
+            double low = lowAngle, high = context.Value(HighAngle);
             double distance = armLength * context.Value(ReachPercent) / 100;
             double comfort = context.Calibration?.ComfortReachHeightM ?? 0; // above the floor
             // Relative to the eye height it was captured with, so another chair does not move the limit.
@@ -123,6 +134,9 @@ namespace PhysioVR.Modules.Reach
         protected override void OnTick(in FrameInput local)
         {
             var input = local.Hand(Context.AffectedSide);
+            bool confirmed = confirmPending;
+            confirmPending = false;
+            handTracked = input.Tracked;
             if (handShape.gameObject.activeSelf != input.Tracked) handShape.gameObject.SetActive(input.Tracked);
             if (!input.Tracked)
             {
@@ -149,7 +163,9 @@ namespace PhysioVR.Modules.Reach
 
             if (phase == Phase.Lower)
             {
-                bool lowered = elevation <= restAngle || (restKnown && Vector3.Distance(hand, restHand) <= RestRadiusM);
+                if (confirmed) AcceptRest(hand, elevation);
+                bool lowered = confirmed || elevation <= restAngle ||
+                               (restKnown && Vector3.Distance(hand, restHand) <= RestRadiusM);
                 if (lowered && IsClearOfTargets(hand)) ArmLowered();
                 return;
             }
@@ -158,12 +174,27 @@ namespace PhysioVR.Modules.Reach
             else if (targetSeconds >= timeout) TargetTimedOut();
         }
 
+        // The therapist sees the hand resting. Remember where, so that coming back there counts by itself, and
+        // keep the low target clearly above it: a bent arm in the lap can be as high as the low target.
+        void AcceptRest(Vector3 hand, double elevation)
+        {
+            restHand = hand;
+            restKnown = true;
+            Context.LogEvent("rest_confirmed_by_therapist_angle_deg", elevation);
+            double low = System.Math.Min(elevation + AboveRestDeg, Context.Value(HighAngle));
+            if (low <= lowAngle) return;
+            lowAngle = low;
+            PlaceTargets(Context);
+            Context.LogEvent("low_target_raised_to_deg", low);
+        }
+
         void Measure(Vector3 hand, double elevation, Vector3 head)
         {
+            Raise(ref headTravel, head.magnitude); // the origin is where the eyes were at the start
+            if (presented == 0) return; // stretching before the first target is not a reach
             Raise(ref maxHeight, hand.y + Context.Eyes.position.y);
             Raise(ref maxAboveShoulder, hand.y - shoulder.y);
             if (Vector3.Distance(shoulder, hand) >= MinExtension * armLength) Raise(ref maxElevation, elevation);
-            Raise(ref headTravel, head.magnitude); // the origin is where the eyes were at the start
         }
 
         static void Raise(ref double max, double value)
@@ -198,6 +229,7 @@ namespace PhysioVR.Modules.Reach
             targetShape.localPosition = targets[finished % Heights];
             ModuleKit.Paint(targetShape, Colour.Orange);
             targetShape.gameObject.SetActive(true);
+            Context.Sound(Cue.NewTarget); // also says that the arm was lowered far enough
             Context.LogEvent("target_shown_angle_deg", Body.ElevationDeg(shoulder, targets[finished % Heights]));
         }
 
@@ -209,11 +241,13 @@ namespace PhysioVR.Modules.Reach
             repPending = true;
             phase = Phase.Lower;
             ModuleKit.Paint(targetShape, Colour.Green); // stays in place as "picked" until the arm is lowered
+            Context.Sound(Cue.Success);
             Context.LogEvent("target_reached_s", targetSeconds);
         }
 
         void TargetTimedOut()
         {
+            Context.Sound(Cue.Miss);
             Context.LogEvent("target_timed_out_angle_deg", Body.ElevationDeg(shoulder, targets[finished % Heights]));
             finished++;
             targetShape.gameObject.SetActive(false);
@@ -237,7 +271,7 @@ namespace PhysioVR.Modules.Reach
                 metrics.Add(new Metric("max_elevation_deg", "Largest arm angle, estimated (90 = level)", "deg", maxElevation));
             if (reached > 0)
                 metrics.Add(new Metric("mean_time_to_reach_s", "Mean time to touch a target", "s", totalReachSeconds / reached));
-            if (!double.IsNaN(maxHeight))
+            if (!double.IsNaN(headTravel))
                 metrics.Add(new Metric("head_travel_cm", "Furthest head position from the start (trunk lean indicator)", "cm", headTravel * 100));
             return metrics;
         }

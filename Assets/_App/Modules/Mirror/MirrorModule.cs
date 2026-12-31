@@ -124,7 +124,9 @@ namespace PhysioVR.Modules.Mirror
 
         void Count(RepTracker tracker, double value, string eventName)
         {
-            if (tracker.Update(value)) Context.LogEvent(eventName, tracker.Count);
+            if (!tracker.Update(value)) return;
+            Context.Sound(Cue.Success);
+            Context.LogEvent(eventName, tracker.Count);
         }
 
         // The velocity is filtered before taking its size, so that jitter in changing directions cancels out.

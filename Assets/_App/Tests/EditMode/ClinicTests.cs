@@ -1,3 +1,4 @@
+using UnityEngine;
 using System;
 using System.IO;
 using NUnit.Framework;
@@ -113,4 +114,35 @@ public class ClinicTests
         Assert.IsTrue(clinic.TooYoung);
         StringAssert.Contains("under 10", clinic.Missing(true));
     }
+
+    [Test]
+    public void NeckCaptureTakesStraightAheadFromTheCountdownNotFromTheClick()
+    {
+        var capture = new NeckRangeCapture();
+        var lookingAtTheScreen = new Pose(Vector3.zero, Quaternion.Euler(20, -15, 0));
+        var level = new Pose(Vector3.zero, Quaternion.identity);
+        capture.Start(3);
+        for (int i = 0; i < 15; i++) capture.Add(lookingAtTheScreen, 0.125);
+        for (int i = 0; i < 9; i++) capture.Add(level, 0.125);
+        Assert.IsFalse(capture.CountingDown);
+        capture.Add(new Pose(Vector3.zero, Quaternion.Euler(-10, 0, 0)), 0.125);
+        capture.Add(new Pose(Vector3.zero, Quaternion.Euler(0, 30, 0)), 0.125);
+        Assert.AreEqual(10, capture.Up, 0.5);
+        Assert.AreEqual(0, capture.Down, 0.5);
+        Assert.AreEqual(30, capture.Right, 0.5);
+        Assert.AreEqual(0, capture.Left, 0.5);
+    }
+
+    [Test]
+    public void FinishingANeckCaptureDuringItsCountdownKeepsTheOldLimits()
+    {
+        var capture = new NeckRangeCapture();
+        var calibration = new Calibration { ComfortYawLeftDeg = 30 };
+        capture.Start(3);
+        capture.Add(new Pose(Vector3.zero, Quaternion.identity), 0.5);
+        Assert.IsFalse(capture.Finish(calibration));
+        Assert.AreEqual(30, calibration.ComfortYawLeftDeg);
+        Assert.IsFalse(capture.Active);
+    }
 }
+

@@ -65,7 +65,8 @@ namespace PhysioVR.Core
             return path;
         }
 
-        static void Open(string path) => Application.OpenURL(new Uri(path).AbsoluteUri);
+        /// <summary>Shows a file or folder in whatever Windows uses for it. Tests replace it.</summary>
+        internal static Action<string> Open = path => Application.OpenURL(new Uri(path).AbsoluteUri);
 
         void Try(Action action)
         {

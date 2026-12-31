@@ -13,7 +13,8 @@ tolerance, hold and time limit is a placeholder: NEEDS CLINICIAN REVIEW.
 - Turn (yaw) is the direction of the headset's forward axis seen from above. Its neutral is 0, the direction faced at the start.
 - Nod (pitch) is the angle of the forward axis above the horizon. Tilt (roll) is the rotation about the forward axis, away
   from level. For both, the angle in the start pose is the neutral and is subtracted, because a headset rarely sits level.
-  The calibrated comfort limits are measured from the pose at the start of the neck capture, so both starts must look alike.
+  The calibrated comfort limits are measured the same way: **Start neck capture** runs the same countdown first, so the
+  moment of the click does not matter.
 - An error in the neutral shifts every later angle. A head turned 3 degrees right at the start takes 3 degrees off
   `rom_right_deg` and adds 3 to `rom_left_deg`. The sum of both sides is not affected.
 

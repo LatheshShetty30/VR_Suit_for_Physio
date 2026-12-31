@@ -24,6 +24,8 @@ namespace PhysioVR.Core
         Station station;
         PatientRig rig;
         TherapistScreen screen;
+        Sounds sounds;
+        int neckCount = -1;
         InputAction patientStop;
         HoldToConfirm patientHold;
         float smoothedFrameTime, nextStatus;
@@ -48,6 +50,8 @@ namespace PhysioVR.Core
                 Modules = gameObject.AddComponent<ModuleHost>(),
                 Runner = new SessionRunner(session, clinic.Store),
             };
+            sounds = new Sounds(rig.Head.gameObject);
+            station.Sound = station.Runner.Sound = sounds.Play;
             screen = TherapistScreen.Create(session, rig.Head);
             screen.Attach(station);
             patientHold = new HoldToConfirm(patientStopHoldSeconds);
@@ -62,6 +66,7 @@ namespace PhysioVR.Core
 
             var screenshot = Argument("-screenshot");
             if (screenshot != null) StartCoroutine(CaptureAndQuit(screenshot));
+            else if (Demo) SetUpDemoPatient();
             if (float.TryParse(Argument("-vrcheck"), out float seconds)) StartCoroutine(VrCheck(seconds));
         }
 
@@ -89,11 +94,14 @@ namespace PhysioVR.Core
             station.Frame = Devices.Read(rig.Head.transform, rig.TrackingSpace);
             // A capture belongs to one patient and never runs on into an exercise.
             if (station.Neck.Active && (session.InSession || station.Neck.PatientId != clinic.Patient?.Id)) station.Neck.Cancel();
-            if (station.Neck.Active && session.TrackingOk) station.Neck.Add(station.Frame.Head);
+            if (station.Neck.Active && session.TrackingOk) station.Neck.Add(station.Frame.Head, station.Frame.DeltaTime);
+            sounds.Volume = (float)clinic.Limits.SoundPercent / 100;
+            NeckCaptureSounds();
             station.Runner.Frame(station.Frame, Plan);
             if (recentred)
             {
                 recentred = false;
+                station.Neck.Cancel(); // its straight-ahead no longer matches
                 station.Runner.Recentred();
             }
 
@@ -107,9 +115,18 @@ namespace PhysioVR.Core
             if (Time.unscaledTime >= nextStatus)
             {
                 nextStatus = Time.unscaledTime + StatusInterval;
-                status = Status(missing);
+                status = Status(Blocked(missing));
             }
-            screen.Refresh(status);
+            screen.Refresh(status, Blocked(missing));
+        }
+
+        // The same countdown ticks as before a session.
+        void NeckCaptureSounds()
+        {
+            var neck = station.Neck;
+            int left = !neck.Active ? -1 : neck.CountingDown ? (int)Math.Ceiling(neck.CountdownLeft) : 0;
+            if (left != neckCount && left >= 0) sounds.Play(left > 0 ? Cue.Tick : Cue.Go);
+            neckCount = left;
         }
 
         void OnApplicationQuit() => station?.Runner.Close();
@@ -172,8 +189,10 @@ namespace PhysioVR.Core
             bool countdown = station.Runner.CountingDown;
             bool exercising = session.State == SessionState.Running && !countdown;
             var head = station.Frame.Head;
+            // While a neck range is measured the patient is meant to look away: the panel must stay.
+            bool measuring = station.Neck.Active && !station.Neck.CountingDown;
             if (session.State != shownState || countdown != shownCountdown || (ready && !shownReady) ||
-                (ready && (countdown || session.State == SessionState.Waiting) && rig.FacingAway(head, 45)))
+                (ready && !measuring && (countdown || session.State == SessionState.Waiting) && rig.FacingAway(head, 45)))
                 rig.PlacePanel(head, exercising);
             shownState = session.State;
             shownReady = ready;
@@ -184,6 +203,11 @@ namespace PhysioVR.Core
         string PatientMessage()
         {
             var runner = station.Runner;
+            var neck = station.Neck;
+            if (neck.Active && !session.InSession)
+                return neck.CountingDown
+                    ? $"Sit tall, face forward and look straight ahead\nStarting in {Math.Ceiling(neck.CountdownLeft):0}"
+                    : "Turn and look only as far as is comfortable";
             switch (session.State)
             {
                 case SessionState.Running:
@@ -200,6 +224,7 @@ namespace PhysioVR.Core
                     return promptMessage ?? "Hold B or Y to stop";
                 case SessionState.Paused:
                     if (!session.TrackingOk) return "Headset tracking lost\nPlease wait for your therapist";
+                    if (!session.PatientStopOk) return "Paused\nPlease pick up a controller";
                     if (runner.OutOfBounds) return "Paused\nPlease sit back down\nHold B or Y to stop";
                     return "Paused\nPlease wait for your therapist\nHold B or Y to stop";
                 case SessionState.Stopped: return "Session finished";
@@ -207,7 +232,17 @@ namespace PhysioVR.Core
             }
         }
 
-        string Status(string missing)
+        // Why Start is greyed out, in the words shown on the button and in the status; null if it is not.
+        string Blocked(string missing)
+        {
+            if (session.State == SessionState.Stopped) return "Press New session first";
+            if (session.State != SessionState.Waiting) return null;
+            if (missing != null) return missing;
+            if (!session.TrackingOk) return "Headset not ready: is it being worn?";
+            return session.PatientStopOk ? null : "Pick up a controller, so the patient can stop";
+        }
+
+        string Status(string blocked)
         {
             SubsystemManager.GetSubsystems(displays);
             bool xr = displays.Count > 0 && displays[0].running;
@@ -218,8 +253,7 @@ namespace PhysioVR.Core
             var time = TimeSpan.FromSeconds(session.State == SessionState.Waiting ? 0 : runner.ExerciseSeconds);
 
             string next = session.State != SessionState.Waiting ? session.LastEvent
-                : missing != null ? "To start: " + missing
-                : session.CanStart ? "Ready to start" : "Waiting for the headset and a controller";
+                : blocked != null ? "To start: " + blocked : "Ready to start";
             if (runner.CountingDown && session.State == SessionState.Running)
                 next = $"Get ready: starting in {Math.Ceiling(runner.CountdownLeft):0}";
 
@@ -261,6 +295,23 @@ namespace PhysioVR.Core
             return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
         }
 
+        // Made-up patient, only ever in the folder given with -data. For screenshots and recordings.
+        static bool Demo => Environment.GetCommandLineArgs().Contains("-demo") && Argument("-data") != null;
+
+        void SetUpDemoPatient()
+        {
+            var clinic = station.Clinic;
+            if (clinic.Unlock("demo-passphrase", "demo-passphrase") != null) return; // not a demo folder
+            var form = new PatientForm
+            {
+                Name = "Demo Person", DateOfBirth = "1980-01-01", Height = "170", Weight = "70", AffectedSide = Side.Left,
+            };
+            var existing = clinic.Registry.All.FirstOrDefault();
+            if (existing != null) clinic.Select(existing);
+            else clinic.SavePatient(form, null, false);
+            clinic.PainBefore = clinic.DizzinessBefore = 0;
+        }
+
         void SelectFromCommandLine()
         {
             var wanted = Argument("-module");
@@ -295,19 +346,7 @@ namespace PhysioVR.Core
         {
             yield return new WaitForSecondsRealtime(2);
             var clinic = station.Clinic;
-            // Made-up patient, only ever in the folder given with -data.
-            if (Environment.GetCommandLineArgs().Contains("-demo") && Argument("-data") != null)
-            {
-                clinic.Unlock("demo-passphrase", "demo-passphrase");
-                var form = new PatientForm
-                {
-                    Name = "Demo Person", DateOfBirth = "1980-01-01", Height = "170", Weight = "70", AffectedSide = Side.Left,
-                };
-                var existing = clinic.Registry.All.FirstOrDefault();
-                if (existing != null) clinic.Select(existing);
-                else clinic.SavePatient(form, null, false);
-                clinic.PainBefore = clinic.DizzinessBefore = 0;
-            }
+            if (Demo) SetUpDemoPatient();
             SelectFromCommandLine();
             yield return new WaitForSecondsRealtime(2);
             if (Argument("-tab") != null) screen.ShowTab(Argument("-tab"));

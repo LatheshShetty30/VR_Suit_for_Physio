@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: balance
   m_EditorClassIdentifier: PhysioVR.Contracts::PhysioVR.Contracts.ModuleDefinition
   id: balance
-  version: 0.1
+  version: 0.2
   title: Balance (seated)
   sceneName: Balance
   order: 3

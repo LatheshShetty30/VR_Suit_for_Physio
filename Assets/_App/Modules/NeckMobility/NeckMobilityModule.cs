@@ -179,6 +179,7 @@ namespace PhysioVR.Modules.NeckMobility
             phaseSeconds += local.DeltaTime;
             bool inside = outbound ? angle >= targets[m] - tolerances[m] : Math.Abs(angle) <= tolerances[m];
             if (inside != held >= 0) PaintTarget(inside);
+            if (inside && held < 0 && outbound) Context.Sound(Cue.OnTarget); // there: now hold
             held = !inside ? -1 : held < 0 ? 0 : held + local.DeltaTime;
 
             if (inside && held >= holdSeconds - 1e-9) EndPhase(true);
@@ -201,6 +202,7 @@ namespace PhysioVR.Modules.NeckMobility
             if (outbound)
             {
                 if (success) reached++;
+                Context.Sound(success ? Cue.Success : Cue.Miss);
                 Context.LogEvent(success ? Movements[m].Reached : Movements[m].TimedOut, success ? phaseSeconds : rom[m]);
                 AddMovement();
                 countReturn = true;
@@ -236,6 +238,7 @@ namespace PhysioVR.Modules.NeckMobility
             repeat = false;
             if (double.IsNaN(rom[m])) rom[m] = 0;
             profile.Clear();
+            Context.Sound(Cue.NewTarget);
             StartPhase(true);
         }
 

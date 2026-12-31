@@ -14,6 +14,7 @@ namespace PhysioVR.Core
         public double BoundaryRadiusM;
         public int StopRating;
         public double CountdownSeconds; // before the exercise, so the patient can face forward
+        public double SoundPercent;     // volume of the patient's sounds, 0 = off
     }
 
     /// <summary>Everything needed to start one session.</summary>
@@ -46,6 +47,7 @@ namespace PhysioVR.Core
         Vector3 seat, positionSum, forwardSum, upSum;
         int poses;
         bool begun;
+        int countShown;
         double countdownStart, exerciseStart = double.NaN, nextSave; // NaN until the exercise begins
         Task saving;
 
@@ -54,6 +56,9 @@ namespace PhysioVR.Core
             this.control = control;
             this.store = store;
         }
+
+        /// <summary>Plays a sound to the patient: the countdown, pauses, warnings, the end, and whatever a module asks for.</summary>
+        public Action<Cue> Sound = cue => { };
 
         /// <summary>The current or most recent session.</summary>
         public SessionRecord Record { get; private set; }
@@ -142,6 +147,7 @@ namespace PhysioVR.Core
             }
             Record = record;
             context.LogEvent = Log;
+            context.Sound = cue => Sound(cue);
             module = plan.Module;
             RestartCountdown();
         }
@@ -157,6 +163,7 @@ namespace PhysioVR.Core
         void RestartCountdown()
         {
             countdownStart = control.ActiveSeconds;
+            countShown = 0;
             positionSum = forwardSum = upSum = Vector3.zero;
             poses = 0;
         }
@@ -194,13 +201,20 @@ namespace PhysioVR.Core
                 upSum += input.Head.rotation * Vector3.up;
                 poses++;
             }
-            if (elapsed < limits.CountdownSeconds) return;
+            if (elapsed < limits.CountdownSeconds)
+            {
+                int left = (int)Math.Ceiling(limits.CountdownSeconds - elapsed);
+                if (left != countShown) Sound(Cue.Tick);
+                countShown = left;
+                return;
+            }
 
             var eyes = new Pose(positionSum / poses, Quaternion.LookRotation(forwardSum, upSum));
             seat = eyes.position;
             context.Eyes = eyes;
             exerciseStart = control.ActiveSeconds;
             Log("exercise_started", limits.CountdownSeconds);
+            Sound(Cue.Go);
             try
             {
                 module.Begin(context);
@@ -241,21 +255,42 @@ namespace PhysioVR.Core
             if (!begun || !control.InSession || !control.TrackingOk) return;
             double distance = Vector3.Distance(input.Head.position, seat);
             bool outside = limits.BoundaryRadiusM > 0 && distance > limits.BoundaryRadiusM;
-            if (outside && !OutOfBounds) Log("left_boundary", distance);
+            if (outside && !OutOfBounds)
+            {
+                Sound(Cue.Warning);
+                Log("left_boundary", distance);
+            }
             OutOfBounds = outside;
         }
 
         void Pause()
         {
             if (module == null) return;
-            if (begun) module.Pause();
+            if (begun)
+            {
+                module.Pause();
+                ShowExercise(false);
+            }
+            Sound(Cue.Paused);
             Log(control.LastEvent, 0);
+        }
+
+        // The pause message is straight ahead: exercise objects nearer than it would hide it.
+        void ShowExercise(bool show)
+        {
+            var content = (module as ModuleBehaviour)?.Content;
+            if (content != null) content.gameObject.SetActive(show);
         }
 
         void Resume()
         {
             if (module == null) return;
-            if (begun) module.Resume();
+            if (begun)
+            {
+                ShowExercise(true);
+                module.Resume();
+                Sound(Cue.Go); // the patient may not see that the pause is over
+            }
             else RestartCountdown();
             Log(control.LastEvent, 0);
         }
@@ -283,6 +318,8 @@ namespace PhysioVR.Core
                 }
             }
             Record.StopReason = control.State == SessionState.Stopped ? control.LastEvent : "Stopped";
+            bool completed = Record.StopReason == "Exercise complete" || Record.StopReason == "Time limit reached";
+            Sound(completed ? Cue.Done : Cue.Paused);
             Log(Record.StopReason, 0);
             Write(() => writer.Dispose());
             writer = null;

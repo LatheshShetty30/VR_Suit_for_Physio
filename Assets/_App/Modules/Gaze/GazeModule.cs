@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using PhysioVR.Contracts;
 using PhysioVR.Maths;
 using UnityEngine;
@@ -8,7 +7,7 @@ using UnityEngine;
 namespace PhysioVR.Modules.Gaze
 {
     /// <summary>
-    /// The patient is asked to look at a fixed letter while turning or nodding the head to a beat.
+    /// The patient follows a ball that sweeps side to side or up and down, turning or nodding the head with it.
     /// Only the head is measured. Where the eyes point is not known and not reported.
     /// </summary>
     public sealed class GazeModule : ModuleBehaviour
@@ -17,22 +16,26 @@ namespace PhysioVR.Modules.Gaze
         static readonly ParameterSpec Distance = new ParameterSpec("targetDistance", "Target distance", "m", 1.5, 0.75, 4);
         static readonly ParameterSpec Axis = new ParameterSpec("axis", "Head movement: 1 = side to side, 2 = up and down", "", 1, 1, 2);
         static readonly ParameterSpec Frequency = new ParameterSpec("pacingFrequency", "Pacing, full cycles per second", "Hz", 0.5, 0.1, 2);
-        static readonly ParameterSpec Amplitude = new ParameterSpec("swingAmplitude", "Head swing asked for, end to end", "deg", 20, 8, 60);
+        static readonly ParameterSpec Amplitude = new ParameterSpec("swingAmplitude", "Ball sweep and head swing, end to end", "deg", 20, 8, 60);
         static readonly ParameterSpec Cycles = new ParameterSpec("cyclesPerSet", "Cycles per set", "", 10, 1, 60);
         static readonly ParameterSpec Sets = new ParameterSpec("sets", "Sets", "", 2, 1, 10);
         static readonly ParameterSpec RestTime = new ParameterSpec("restSeconds", "Rest between sets", "s", 30, 0, 180);
         static readonly ParameterSpec TooFast = new ParameterSpec("tooFastSpeed", "Head speed that shows the slow-down message", "deg/s", 100, 20, 400);
 
-        static readonly ParameterSpec[] Specs = { Distance, Axis, Frequency, Amplitude, Cycles, Sets, RestTime, TooFast };
+        static readonly ParameterSpec Tolerance = new ParameterSpec("swingTolerancePercent", "Head swing size and pace may be off by", "%", 50, 10, 90);
+
+        static readonly ParameterSpec[] Specs = { Distance, Axis, Frequency, Amplitude, Cycles, Sets, RestTime, TooFast, Tolerance };
 
         // Signal processing and layout, not treatment settings.
         const double HysteresisDeg = 3;     // more than head sway and tracking noise, less than the smallest swing
         const double SlowDownHoldS = 2;     // long enough to read, and one event per burst of fast movement
-        const float LetterAngleDeg = 2;     // letter height as seen from the start position, at any distance
+        const float BallAngleDeg = 3;       // ball size as seen from the start position, at any distance
         const int SampleRate = 48000;
         const float TickHz = 1000, TickLengthS = 0.03f, TickVolume = 0.5f;
+        const double HintS = 2, HintSoundGapS = 3; // long enough to read; not a nag
+        const int GoodSwingsPerPing = 4;    // a ping on every good movement would blur into the ticks
 
-        const string SlowDownPrompt = "Too fast. Slow your head down\nand follow the ticks.";
+        const string SlowDownPrompt = "Too fast. Slow your head down\nand follow the ball.";
         const string DonePrompt = "All sets done.\nRest your head.";
 
         readonly AxisSpeed speed = new AxisSpeed();
@@ -40,11 +43,16 @@ namespace PhysioVR.Modules.Gaze
         readonly Pacer pacer = new Pacer();
         AudioSource speaker;
         AudioClip tickClip;
+        Transform ball;
+        float ballDistance;
+        double setTime; // running time of the set: the ball's clock, the same frames as the pacer's
 
         bool vertical, resting, complete;
         int halfCyclesPerSet, setsPlanned, setsDone, halfCyclesInSet, restShown;
         double frequency, restLength, tooFast, restLeft, slowDownLeft;
-        string movePrompt = "", restPrompt = "";
+        string movePrompt = "", restPrompt = "", hint = "";
+        double asked, tolerance, hintLeft, nextHintSound;
+        int goodInRow;
 
         int halfCycles;
         double activeTime, measuredTime, travel, maxSpeed, peakSum, amplitudeSum, halfCycleTime;
@@ -53,7 +61,7 @@ namespace PhysioVR.Modules.Gaze
         public override bool IsComplete => complete;
 
         public override string PatientPrompt =>
-            complete ? DonePrompt : resting ? restPrompt : slowDownLeft > 0 ? SlowDownPrompt : movePrompt;
+            complete ? DonePrompt : resting ? restPrompt : slowDownLeft > 0 ? SlowDownPrompt : hintLeft > 0 ? hint : movePrompt;
 
         protected override void OnBegin(ModuleContext context)
         {
@@ -63,10 +71,12 @@ namespace PhysioVR.Modules.Gaze
             setsPlanned = (int)Math.Round(context.Value(Sets));
             restLength = context.Value(RestTime);
             tooFast = context.Value(TooFast);
+            asked = context.Value(Amplitude);
+            tolerance = context.Value(Tolerance) / 100;
+            nextHintSound = 0;
 
-            string each = (context.Value(Amplitude) / 2).ToString("0.#", CultureInfo.InvariantCulture);
-            movePrompt = "Look at the E. On each tick, " + (vertical ? "tip\nyour head up or down" : "turn\nyour head left or right") +
-                         ", about " + each + "°.";
+            movePrompt = "Follow the ball with your eyes, " +
+                         (vertical ? "tipping\nyour head up and down with it." : "turning\nyour head left and right with it.");
             restPrompt = "";
 
             resting = complete = false;
@@ -79,24 +89,25 @@ namespace PhysioVR.Modules.Gaze
             StartSet();
         }
 
-        // The letter's middle is at eye height, straight ahead. Nothing moves it afterwards.
         void BuildTarget(float distance)
         {
-            var target = new GameObject("Target").transform;
-            target.SetParent(Content, false);
-            target.localPosition = new Vector3(0, 0, distance);
-
-            float letter = 2 * distance * Mathf.Tan(LetterAngleDeg / 2 * Mathf.Deg2Rad);
-            float bar = letter / 5; // the usual 5 x 5 letter grid
-            float depth = bar / 4, boardDepth = 0.01f, board = letter * 4;
-            ModuleKit.Shape(target, "Board", PrimitiveType.Cube, new Vector3(0, 0, (depth + boardDepth) / 2),
-                new Vector3(board, board, boardDepth), Colour.White);
-            ModuleKit.Shape(target, "Spine", PrimitiveType.Cube, new Vector3(-2 * bar, 0, 0),
-                new Vector3(bar, letter, depth), Colour.Wood);
-            for (int i = -1; i <= 1; i++)
-                ModuleKit.Shape(target, "Arm", PrimitiveType.Cube, new Vector3(bar / 2, 2 * bar * i, 0),
-                    new Vector3(4 * bar, bar, depth), Colour.Wood);
+            ballDistance = distance;
+            float diameter = 2 * distance * Mathf.Tan(BallAngleDeg / 2 * Mathf.Deg2Rad);
+            ball = ModuleKit.Shape(Content, "Target", PrimitiveType.Sphere, Vector3.zero, Vector3.one * diameter, Colour.Orange);
         }
+
+        // Degrees from the start direction, right or up positive. It eases out from the middle to one end by
+        // the first tick, then crosses from end to end between ticks.
+        double BallAngle(double seconds)
+        {
+            double between = 0.5 / frequency, end = asked / 2;
+            return seconds < between
+                ? end * Math.Sin(Math.PI / 2 * seconds / between)
+                : end * Math.Cos(Math.PI * (seconds - between) / between);
+        }
+
+        void PlaceBall(double degrees) =>
+            ball.localPosition = ModuleKit.Direction(vertical ? 0 : degrees, vertical ? degrees : 0) * ballDistance;
 
         void BuildSpeaker()
         {
@@ -129,6 +140,8 @@ namespace PhysioVR.Modules.Gaze
             resting = false;
             halfCyclesInSet = 0;
             pacer.Reset(frequency);
+            setTime = 0;
+            PlaceBall(0);
             RestartMeasurement();
         }
 
@@ -137,7 +150,8 @@ namespace PhysioVR.Modules.Gaze
         {
             speed.Reset();
             swing.Reset();
-            slowDownLeft = 0;
+            slowDownLeft = hintLeft = 0;
+            goodInRow = 0;
         }
 
         public override void Pause()
@@ -159,6 +173,9 @@ namespace PhysioVR.Modules.Gaze
 
             activeTime += dt;
             slowDownLeft = Math.Max(0, slowDownLeft - dt);
+            hintLeft = Math.Max(0, hintLeft - dt);
+            setTime += dt;
+            PlaceBall(BallAngle(setTime));
             if (pacer.Update(dt) && speaker != null) speaker.Play();
 
             double angle = vertical ? Angles.Pitch(local.Head.rotation) : Angles.Yaw(local.Head.rotation);
@@ -170,7 +187,11 @@ namespace PhysioVR.Modules.Gaze
                 maxSpeed = Math.Max(maxSpeed, speed.Value);
                 if (speed.Value > tooFast)
                 {
-                    if (slowDownLeft <= 0) Context.LogEvent("head_too_fast", speed.Value);
+                    if (slowDownLeft <= 0)
+                    {
+                        Context.Sound(Cue.Warning);
+                        Context.LogEvent("head_too_fast", speed.Value);
+                    }
                     slowDownLeft = SlowDownHoldS;
                 }
             }
@@ -180,18 +201,44 @@ namespace PhysioVR.Modules.Gaze
             peakSum += swing.PeakSpeed;
             amplitudeSum += swing.AmplitudeDeg;
             halfCycleTime += swing.DurationS;
+            JudgeSwing();
             if (++halfCyclesInSet >= halfCyclesPerSet) FinishSet();
+        }
+
+        // Only the head can be judged: whether the eyes stay on the ball is not known.
+        void JudgeSwing()
+        {
+            double expected = 0.5 / frequency;
+            string wrong = swing.AmplitudeDeg > asked * (1 + tolerance) ? "Make smaller movements,\nas far as the ball goes."
+                : swing.AmplitudeDeg < asked * (1 - tolerance) ? "Move a little further,\nall the way with the ball."
+                : swing.DurationS > expected * (1 + tolerance) ? "Keep up with the ball."
+                : swing.DurationS < expected * (1 - tolerance) ? "Wait for the ball.\nGo at its speed."
+                : null;
+            if (wrong == null)
+            {
+                hintLeft = 0;
+                if (goodInRow++ % GoodSwingsPerPing == 0) Context.Sound(Cue.OnTarget);
+                return;
+            }
+            goodInRow = 0;
+            hint = wrong;
+            hintLeft = HintS;
+            if (activeTime < nextHintSound) return;
+            nextHintSound = activeTime + HintSoundGapS;
+            Context.Sound(Cue.Miss);
         }
 
         void FinishSet()
         {
             setsDone++;
             Context.LogEvent("set_completed", setsDone);
-            if (setsDone >= setsPlanned) complete = true;
-            else if (restLength <= 0) StartSet();
+            if (setsDone >= setsPlanned) { complete = true; return; } // the core plays the finishing sound
+            Context.Sound(Cue.Success);
+            if (restLength <= 0) StartSet();
             else
             {
                 resting = true;
+                PlaceBall(0);
                 restLeft = restLength;
                 restShown = 0;
                 ShowRest();
@@ -201,8 +248,12 @@ namespace PhysioVR.Modules.Gaze
         void Rest(double dt)
         {
             restLeft -= dt;
-            if (restLeft <= 0) StartSet();
-            else ShowRest();
+            if (restLeft > 0) ShowRest();
+            else
+            {
+                StartSet();
+                Context.Sound(Cue.NewTarget);
+            }
         }
 
         void ShowRest()

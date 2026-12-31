@@ -17,6 +17,7 @@ public class ReachTests
     Pose origin;
     double time;
     List<string> events;
+    readonly List<Cue> cues = new List<Cue>();
 
     [SetUp]
     public void SetUp() => module = new GameObject("m").AddComponent<ReachModule>();
@@ -28,10 +29,12 @@ public class ReachTests
     {
         time = 0;
         events = new List<string>();
+        cues.Clear();
         origin = new Pose(eyes.position, Quaternion.Euler(0, eyes.rotation.eulerAngles.y, 0));
         module.Begin(new ModuleContext
         {
             Eyes = eyes,
+            Sound = cues.Add,
             Calibration = calibration ?? new Calibration(),
             AffectedSide = side,
             Parameters = values.ToDictionary(v => v.key, v => v.value),
@@ -186,7 +189,7 @@ public class ReachTests
         Assert.AreEqual(1, Value("targets_reached"));
         Tick(Arm(60, 0.5f));
         Tick(target);
-        Tick(Arm(35, 0.6f)); // the rest angle is 30
+        Tick(Arm(52, 0.6f)); // the rest angle is 50
         Assert.AreEqual(0, Value("reps"));
         Assert.AreEqual(1, Value("targets_reached"));
         Tick(Arm(25, 0.6f));
@@ -219,6 +222,7 @@ public class ReachTests
     {
         BeginShort(StraightAhead);
         Tick(Rest);
+        Tick(Rest);
         for (int i = 0; i < 100; i++) Tick(Target.localPosition + Vector3.up, 1, tracked: false, head: Vector3.right);
         Tick(Target.localPosition, 1, tracked: false);
         Assert.IsFalse(module.Content.Find("Hand").gameObject.activeSelf);
@@ -226,13 +230,14 @@ public class ReachTests
         Assert.AreEqual(0.38, Value("max_reach_height_m"), 1e-4); // 1.2 - 0.22 - 0.6
         Assert.AreEqual(0, Value("head_travel_cm"), 1e-3);
         Tick(Target.localPosition, 0.2);
-        Assert.AreEqual(0.2, Value("mean_time_to_reach_s"), 1e-6);
+        Assert.AreEqual(0.3, Value("mean_time_to_reach_s"), 1e-6);
     }
 
     [Test]
     public void ABentArmGivesHeightButNoAngle()
     {
         BeginShort(StraightAhead);
+        Tick(Rest);
         Tick(Shoulder + 0.1f * Vector3.up);
         Assert.AreEqual(10, Value("max_reach_above_shoulder_cm"), 1e-2);
         Assert.IsFalse(Has("max_elevation_deg"));
@@ -292,7 +297,7 @@ public class ReachTests
     [Test]
     public void AHandRestingWhereItStartedCountsAsLowered()
     {
-        BeginShort(StraightAhead);
+        Begin(StraightAhead, null, Side.Left, ("repsPerHeight", 1), ("restAngleDeg", 30));
         var lap = Arm(45, 0.45f); // above the 30 degree rest angle
         Tick(lap);
         Assert.AreEqual(1, Value("targets_presented"));
@@ -309,5 +314,81 @@ public class ReachTests
             Side.Left, ("repsPerHeight", 1));
         Tick(Rest);
         Assert.LessOrEqual(Target.localPosition.y, -0.3999f);
+    }
+
+    [Test]
+    public void AHandInTheLapCountsEvenIfItStartedOnADesk()
+    {
+        BeginShort(StraightAhead);
+        Tick(Arm(81, 0.45f)); // held forward at the start, as recorded on the headset
+        Assert.AreEqual(0, Value("targets_presented"));
+        Tick(Arm(48, 0.45f));
+        Assert.AreEqual(1, Value("targets_presented"));
+    }
+
+    [Test]
+    public void StretchingBeforeTheFirstTargetIsNotAReach()
+    {
+        BeginShort(StraightAhead);
+        Tick(Arm(175, 0.6f));
+        Assert.IsFalse(Has("max_elevation_deg"));
+        Assert.IsFalse(Has("max_reach_height_m"));
+    }
+
+    [Test]
+    public void SoundsSayWhenATargetAppearsAndWhenItIsTouched()
+    {
+        BeginShort(StraightAhead);
+        Tick(Arm(120, 0.6f));
+        CollectionAssert.IsEmpty(cues, "no target until the arm is lowered");
+        Tick(Rest);
+        Tick(Rest);
+        CollectionAssert.AreEqual(new[] { Cue.NewTarget }, cues);
+        Tick(Target.localPosition);
+        CollectionAssert.AreEqual(new[] { Cue.NewTarget, Cue.Success }, cues);
+    }
+
+    // Both values as measured on the headset: a lap reads about 59 degrees because the elbow is bent.
+    static readonly Vector3 Lap = new Vector3(-0.16f, -0.45f, 0.30f);
+
+    [Test]
+    public void TheTherapistCanSayTheHandIsInTheLap()
+    {
+        BeginShort(StraightAhead);
+        Tick(Arm(90, 0.6f));
+        for (int i = 0; i < 5; i++) Tick(Lap);
+        Assert.AreEqual(0, Value("targets_presented"), "the lap alone does not count");
+        StringAssert.Contains("Left hand is in the lap", module.ConfirmLabel);
+
+        module.Confirm();
+        Tick(Lap);
+        Assert.AreEqual(1, Value("targets_presented"));
+        Assert.IsNull(module.ConfirmLabel, "nothing to confirm while a target is waiting");
+        CollectionAssert.Contains(events, "rest_confirmed_by_therapist_angle_deg");
+        CollectionAssert.Contains(events, "low_target_raised_to_deg");
+        Assert.Greater(Vector3.Distance(Lap, Target.localPosition), 0.09f, "not already at the target");
+        for (int i = 0; i < 5; i++) Tick(Lap);
+        Assert.AreEqual(0, Value("targets_reached"));
+
+        Tick(Target.localPosition);
+        Tick(Lap);
+        Assert.AreEqual(1, Value("reps"), "the confirmed place now counts by itself");
+        Assert.AreEqual(2, Value("targets_presented"));
+    }
+
+    [Test]
+    public void NothingIsConfirmedWithoutASeenHandOrAcrossAPause()
+    {
+        BeginShort(StraightAhead);
+        Tick(Lap, tracked: false);
+        Assert.IsNull(module.ConfirmLabel);
+        module.Confirm();
+        Tick(Lap);
+        Assert.AreEqual(0, Value("targets_presented"));
+        module.Confirm();
+        module.Pause();
+        module.Resume();
+        Tick(Lap);
+        Assert.AreEqual(0, Value("targets_presented"));
     }
 }

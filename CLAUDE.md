@@ -28,17 +28,29 @@ PCVR physiotherapy prototype for supervised clinic use. Not a certified medical 
 - Developer runs without opening on the headset: set `XR_RUNTIME_JSON` to a missing file; `-data <folder> -demo -screenshot <png> -tab <name>`
 
 ## Status
-All planned phases are built (version 0.2.0, 2026-12-30): core, encrypted records, five modules, installer, guides.
-- Confirmed on the headset: **only Phase 0** (therapist screen and session control, Quest 3S). Controller dropouts then were from putting both down to use the mouse.
-- **Not tried on a headset:** the five modules, countdown, calibration, boundary, recentre, records, report, exports, anything added after Phase 0. Next: the owner runs `docs/headset-checklist.md`.
-- Tested on the PC: EditMode and PlayMode tests, Windows build, screenshots of the built app, silent per-user install and uninstall.
-- Untested: installer wizard screens, all-users install, a clean PC, printing, spreadsheets, long sessions, comfort, other headsets.
+All planned phases are built (version 0.2.0, 2026-12-30): core, encrypted records, five modules, patient sounds,
+installer, guides.
+- Confirmed on the headset (owner, Quest 3S, 2026-12-30): therapist screen and session control; each of the five
+  modules run to the end once; B/Y stop; pause when controllers are lost; countdown; boundary events in the records.
+- Seen on the headset (recorded headset view, 2026-12-31): the moving ball in gaze; the exercise hidden while paused
+  (in gaze, after a lost controller).
+- **Not tried on a headset:** the neck capture countdown, recentre, and the Records buttons opening files. The patient sounds were recorded from the headset's audio device;
+  nobody has said how they sound. `docs/headset-checklist.md` has not been ticked line by line.
+- Tested on the PC: EditMode and PlayMode tests (every Records button included), Windows build, reports print to one
+  A4 page, CSV opens in Excel, silent per-user install and uninstall.
+- Untested: installer wizard screens, all-users install, a clean PC, paper printing, long sessions, comfort, other headsets.
 - Assumed: the grip pose to hand angle (60°, mirror), shoulder position from the head (reach), every clinical default.
-- Open: Phase 0 log showed below 68 fps on 72 Hz for 21 of 181 seconds (lowest 43). Cause unknown.
+- Open: balance and mirror sessions ran below 68 fps for much of the time (lowest 36), cause unknown. Gaze paused five
+  times with "no controller": both lost tracking while resting in the lap as the head turned. On 2026-12-31 one loss of
+  under a second paused it again; there is no grace period.
 - MIT licensed, public repository.
 
 ## Layout and traps
 - `Contracts` (module interface), `Maths`, `Storage`, `Core` (session, therapist screen), `Modules/<Name>`; docs for data and measurements in `docs/`.
+- Patient feedback: a module calls `Context.Sound(Cue...)`; the core owns the tones, volume and countdown, pause and end
+  sounds. Over Meta Link, Unity plays on the headset's audio device even when the Windows default is another speaker
+  (seen in a loopback recording), so do not warn from the Windows default.
+- A module may implement `ITherapistConfirms` to get a button, in Start's place, for something only the therapist sees.
 - The therapist screen must stay mouse-only: default UI actions let a patient trigger press Start (covered by a PlayMode test).
 - Legacy `InputField` works with Input System only (tested in the build); UI is UGUI built in code.
 - Storage validates patient IDs (`P-` + 8 characters); tests need valid ones.

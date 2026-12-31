@@ -1,3 +1,4 @@
+using PhysioVR.Contracts;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -19,8 +20,8 @@ namespace PhysioVR.Core
         Transform head, root;
         Camera spectator;
         RenderTexture view;
-        Button start, pause, resume, stop, reset;
-        Text status;
+        Button start, pause, resume, stop, reset, confirm;
+        Text status, startLabel, confirmLabel;
         float nextSpectatorFrame;
 
         Station station;
@@ -79,6 +80,12 @@ namespace PhysioVR.Core
             status.verticalOverflow = VerticalWrapMode.Overflow; // a warning must never be cut off
 
             start = Ui.Button(root, 20, 548, 235, 70, "Start therapy", Ui.Green, () => session.Start(Actor.Therapist), 22);
+            startLabel = start.GetComponentInChildren<Text>();
+            // In the Start button's place: Start can never be used while an exercise runs.
+            confirm = Ui.Button(root, 20, 548, 235, 70, "Confirm", Ui.Blue,
+                () => (station?.Runner.Module as ITherapistConfirms)?.Confirm(), 17);
+            confirmLabel = confirm.GetComponentInChildren<Text>();
+            confirm.gameObject.SetActive(false);
             pause = Ui.Button(root, 265, 548, 112, 70, "Pause", Ui.Amber, () => session.Pause(Actor.Therapist), 20);
             resume = Ui.Button(root, 388, 548, 112, 70, "Resume", Ui.Blue, () => session.Resume(Actor.Therapist), 20);
             stop = Ui.Button(root, 20, 628, 345, 80, "STOP (Esc)", Ui.Red, () => session.Stop(Actor.Therapist), 28);
@@ -149,15 +156,27 @@ namespace PhysioVR.Core
         }
 
         /// <param name="details">New status text, or null to keep the old one.</param>
-        public void Refresh(string details)
+        /// <param name="blocked">Why a session cannot be started now, or null.</param>
+        public void Refresh(string details, string blocked)
         {
             start.interactable = session.CanStart;
+            // Grey with the reason on it: a dimmed green button still looks like it should work.
+            start.image.color = blocked == null ? Ui.Green : Ui.Grey;
+            startLabel.text = blocked == null ? "Start therapy" : "Cannot start yet\n" + blocked;
+            startLabel.fontSize = blocked == null ? 22 : 14;
             pause.interactable = session.CanPause;
             resume.interactable = session.CanResume;
             stop.interactable = session.CanStop;
             reset.interactable = session.CanReset;
             if (details != null) status.text = details;
             if (station == null) return;
+
+            var runner = station.Runner;
+            var asks = session.State == SessionState.Running && !runner.CountingDown ? runner.Module as ITherapistConfirms : null;
+            string question = asks?.ConfirmLabel;
+            confirm.gameObject.SetActive(question != null);
+            start.gameObject.SetActive(question == null);
+            if (question != null) confirmLabel.text = question;
 
             // Jump to the ratings when a session ends, so the after-session rating is not forgotten.
             if (session.State != lastState && session.State == SessionState.Stopped) ShowTab(3);

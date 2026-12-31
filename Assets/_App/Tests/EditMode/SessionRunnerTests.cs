@@ -249,4 +249,40 @@ public class SessionRunnerTests
         Assert.AreEqual(SessionState.Running, control.State);
         Assert.AreEqual(2, runner.CountdownLeft, 0.001);
     }
+
+    [Test]
+    public void ThePatientHearsTheCountdownPausesAndTheEnd()
+    {
+        var cues = new List<Cue>();
+        runner.Sound = cues.Add;
+        limits.CountdownSeconds = 2;
+        control.Start(Actor.Therapist);
+        for (int i = 0; i < 5; i++) Step(0.5);
+        CollectionAssert.AreEqual(new[] { Cue.Tick, Cue.Tick, Cue.Go }, cues);
+
+        cues.Clear();
+        control.Pause(Actor.Therapist);
+        Step();
+        control.Resume(Actor.Therapist);
+        Step();
+        Step(x: 0.5f);
+        Step(x: 0.5f);
+        module.Context.Sound(Cue.Success); // what a module asks for is passed on
+        module.Done = true;
+        Step(x: 0.5f);
+        CollectionAssert.AreEqual(new[] { Cue.Paused, Cue.Go, Cue.Warning, Cue.Success, Cue.Done }, cues);
+    }
+
+    [Test]
+    public void EverySoundIsAShortToneThatDoesNotClick()
+    {
+        foreach (Cue cue in Enum.GetValues(typeof(Cue)))
+        {
+            var samples = Sounds.Samples(cue);
+            Assert.That(samples.Length, Is.InRange(2000, 48000), cue.ToString());
+            Assert.That(samples.Max(s => Math.Abs(s)), Is.InRange(0.2f, 1f), cue.ToString());
+            Assert.AreEqual(0, samples[0], 1e-6, cue.ToString());
+            Assert.AreEqual(0, samples[samples.Length - 1], 1e-6, cue.ToString());
+        }
+    }
 }

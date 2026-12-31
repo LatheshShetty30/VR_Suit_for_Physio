@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: neck
   m_EditorClassIdentifier: PhysioVR.Contracts::PhysioVR.Contracts.ModuleDefinition
   id: neck
-  version: 0.1
+  version: 0.2
   title: Neck mobility
   sceneName: NeckMobility
   order: 1

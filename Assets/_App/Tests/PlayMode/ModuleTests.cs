@@ -36,7 +36,7 @@ public class ModuleTests
             Assert.IsTrue(host.Ready, definition.id);
             var module = (ModuleBehaviour)host.Module;
             Assert.IsNull(module.Content, definition.id + ": nothing is shown before the therapist starts");
-            Assert.LessOrEqual(module.Parameters.Count, 8, definition.id);
+            Assert.LessOrEqual(module.Parameters.Count, 9, definition.id); // what fits on the Exercise tab
             CollectionAssert.AllItemsAreUnique(module.Parameters.Select(p => p.Key));
             foreach (var spec in module.Parameters)
                 Assert.That(spec.Default, Is.InRange(spec.Min, spec.Max), definition.id + " " + spec.Key);
@@ -91,10 +91,14 @@ public class ModuleTests
             foreach (var renderer in renderers)
                 Assert.IsNotNull(renderer.sharedMaterial, definition.id + " " + renderer.name);
 
+            int drawn = module.GetComponentsInChildren<Renderer>().Length;
             control.Pause(Actor.Therapist);
             runner.Frame(Frame(eyes, 151), Plan);
+            // The pause message is straight ahead: anything of the exercise still drawn could hide it.
+            Assert.IsEmpty(module.GetComponentsInChildren<Renderer>(), definition.id + ": hidden while paused");
             control.Resume(Actor.Therapist);
             runner.Frame(Frame(eyes, 152), Plan);
+            Assert.AreEqual(drawn, module.GetComponentsInChildren<Renderer>().Length, definition.id + ": back after resume");
             control.Stop(Actor.Patient);
             runner.Frame(Frame(eyes, 153), Plan);
             yield return null;

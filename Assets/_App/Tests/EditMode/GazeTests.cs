@@ -13,6 +13,7 @@ public class GazeTests
     static readonly Pose Turned = new Pose(new Vector3(0.7f, 1.05f, -0.4f), Quaternion.Euler(20, 130, 0));
 
     GazeModule module;
+    readonly List<Cue> cues = new List<Cue>();
     Pose eyes;
     List<KeyValuePair<string, double>> events;
 
@@ -29,9 +30,11 @@ public class GazeTests
     void Begin(Pose start, params (string key, double value)[] parameters)
     {
         eyes = start;
+        cues.Clear();
         module.Begin(new ModuleContext
         {
             Eyes = start,
+            Sound = cues.Add,
             Parameters = parameters.ToDictionary(p => p.key, p => p.value),
             LogEvent = (name, value) => events.Add(new KeyValuePair<string, double>(name, value))
         });
@@ -158,6 +161,7 @@ public class GazeTests
         Feed(Swing, 200.0 / Rate); // the turning point at 2.5 s is certain at 2.753 s: sample 200
         StringAssert.Contains("Next set in 5 s", module.PatientPrompt);
         double active = Value("active_time_s");
+        AssertBall(0, 0, 1.5f); // it waits in the middle
 
         Feed(Swing, 4.5);
         StringAssert.Contains("Next set in 1 s", module.PatientPrompt);
@@ -166,7 +170,7 @@ public class GazeTests
         Assert.IsFalse(module.IsComplete);
 
         Feed(t => 0, 1);
-        StringAssert.Contains("Look at the E", module.PatientPrompt);
+        StringAssert.Contains("Follow the ball", module.PatientPrompt);
         Feed(Swing, 3);
         Assert.IsTrue(module.IsComplete);
         Assert.AreEqual(2, Value("cycles_completed"), 1e-9);
@@ -204,19 +208,44 @@ public class GazeTests
         CollectionAssert.AreEquivalent(new[] { "cycles_completed", "active_time_s" }, module.Metrics().Select(m => m.Key));
     }
 
-    [Test]
-    public void TargetIsStraightAheadAndNeverMoves()
+    // Where the ball should be: degrees from the start direction, right and up positive.
+    void AssertBall(double yaw, double pitch, float distance = 2)
     {
-        Begin(Turned, ("targetDistance", 2));
-        var target = module.Content.Find("Target");
-        var expected = Turned.position + Quaternion.Euler(0, 130, 0) * new Vector3(0, 0, 2);
-        Assert.Less(Vector3.Distance(expected, target.position), 1e-3f);
+        var expected = eyes.position +
+                       ModuleBehaviour.LevelYaw(eyes.rotation) * (ModuleKit.Direction(yaw, pitch) * distance);
+        Assert.Less(Vector3.Distance(expected, module.Content.Find("Target").position), 2e-3f,
+            $"ball at yaw {yaw}, pitch {pitch}");
+    }
 
-        var parts = module.Content.GetComponentsInChildren<Transform>();
-        Assert.AreEqual(7, parts.Length, "content, target, board and the four bars of the E");
-        var before = parts.Select(p => p.position).ToList();
-        Feed(Swing, 3);
-        CollectionAssert.AreEqual(before, parts.Select(p => p.position));
+    [Test]
+    public void TheBallStartsStraightAheadAndIsAtAnEndOnEachTick()
+    {
+        Begin(Turned, ("targetDistance", 2)); // 20 degrees at 0.5 Hz: a tick every second
+        AssertBall(0, 0);
+        Feed(t => 0, 1);
+        AssertBall(10, 0);
+        Feed(t => 0, 0.5);
+        AssertBall(0, 0);
+        Feed(t => 0, 0.5);
+        AssertBall(-10, 0);
+        Feed(t => 0, 1);
+        AssertBall(10, 0);
+
+        module.Pause();
+        module.Resume();
+        AssertBall(10, 0);
+        Feed(t => 0, 1);
+        AssertBall(-10, 0);
+    }
+
+    [Test]
+    public void UpAndDownTheBallGoesUpFirstAndUsesTheSwingAsked()
+    {
+        Begin(Turned, ("targetDistance", 2), ("axis", 2), ("swingAmplitude", 40));
+        Feed(t => 0, 1);
+        AssertBall(0, 20);
+        Feed(t => 0, 1);
+        AssertBall(0, -20);
     }
 
     [Test]
@@ -231,7 +260,7 @@ public class GazeTests
             StringAssert.DoesNotContain("eye", metric.Label.ToLowerInvariant());
             StringAssert.DoesNotContain("gaze", metric.Label.ToLowerInvariant());
         }
-        Assert.LessOrEqual(module.Parameters.Count, 8);
+        Assert.LessOrEqual(module.Parameters.Count, 9);
     }
 
     [Test]
@@ -247,5 +276,28 @@ public class GazeTests
         Assert.IsTrue(pacer.Update(3.2), "one tick for a long frame");
         Assert.IsFalse(pacer.Update(0.7));
         Assert.IsTrue(pacer.Update(0.2));
+    }
+
+    [Test]
+    public void GoodMovementsGetAnOccasionalPing()
+    {
+        Begin(Straight);
+        Feed(Swing, 9); // eight half-cycles
+        CollectionAssert.AreEqual(new[] { Cue.OnTarget, Cue.OnTarget }, cues);
+        StringAssert.Contains("Follow the ball", module.PatientPrompt);
+    }
+
+    // Asked for: 20 degrees end to end, one movement a second.
+    [TestCase(25, 1, "smaller")]
+    [TestCase(3.5, 1, "further")]
+    [TestCase(10, 2.5, "Keep up")]
+    [TestCase(10, 0.35, "Wait for")]
+    public void AMovementThatIsOffSaysHowToPutItRight(double halfSwing, double halfPeriod, string advice)
+    {
+        Begin(Straight, ("tooFastSpeed", 400));
+        Feed(t => halfSwing * Math.Sin(Math.PI * t / halfPeriod), 4.2 * halfPeriod);
+        StringAssert.Contains(advice, module.PatientPrompt);
+        CollectionAssert.Contains(cues, Cue.Miss);
+        CollectionAssert.DoesNotContain(cues, Cue.OnTarget);
     }
 }

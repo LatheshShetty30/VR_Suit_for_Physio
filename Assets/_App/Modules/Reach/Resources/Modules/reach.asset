@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: reach
   m_EditorClassIdentifier: PhysioVR.Contracts::PhysioVR.Contracts.ModuleDefinition
   id: reach
-  version: 0.1
+  version: 0.2
   title: Shoulder and arm reach
   sceneName: Reach
   order: 2
