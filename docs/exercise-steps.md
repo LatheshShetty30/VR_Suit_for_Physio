@@ -18,8 +18,8 @@ More background: [therapist guide](therapist-guide.md), [install](install.md), [
 ### Set up (patient not yet wearing the headset)
 1. Connect the headset to the PC with Meta Horizon Link.
 2. Start PhysioVR.
-3. On the **Patient** tab, type the passphrase and press **Unlock**. The first time, you create the passphrase. If it is
-   lost, names and dates of birth cannot be recovered.
+3. On the **Patient** tab, type the passphrase and press **Unlock**. The first time, type a new one twice and press
+   **Create records**. If it is lost, names and dates of birth cannot be recovered.
 4. Choose the patient from the list, or fill in a new one and press **Save**. Check **Affected side**. The app will not
    start a session for anyone under 10.
 

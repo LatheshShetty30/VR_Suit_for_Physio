@@ -23,36 +23,25 @@ the session from a Windows PC.
 - A Windows 10 or 11 PC with a graphics card that can run PC VR
 - A Meta Quest headset with its controllers, and a Link connection to the PC
 - The [Meta Horizon Link](https://www.meta.com/help/quest/1517439565442928/) app on the PC
-- [Unity 6000.7.0f1](https://unity.com/releases/editor/whats-new/6000.7.0f1), to build the app
 - A stable chair with a back
 
 Without a headset you can open the therapist screen, but you cannot start a session.
 
 ## Set up (once)
 
-There is no ready-made download yet, so you build the app yourself.
+**1. Get the app.**
+1. Download **PhysioVR-Setup-0.2.0.exe** from the
+   [latest release](https://github.com/LatheshShetty30/VR_Suit_for_Physio/releases/latest).
+2. Run it. The installer is not signed, so Windows may show "Windows protected your PC". Choose **More info > Run anyway**
+   only if you downloaded it from that page.
 
-**1. Get the code.** Press the green **Code** button above and choose **Download ZIP**, then unzip it. Or:
-
-```
-git clone https://github.com/LatheshShetty30/VR_Suit_for_Physio.git
-```
-
-**2. Build the app.**
-1. Install Unity 6000.7.0f1 with Unity Hub.
-2. In Unity Hub choose **Add > Add project from disk** and pick the folder. Open it.
-3. In the menu at the top, click **PhysioVR > 1. Configure project**. If Unity asks to restart for the input system,
-   let it.
-4. Click **PhysioVR > 2. Build Windows app**.
-5. The app is now at `Builds\Windows\PhysioVR.exe`.
-
-**3. Connect the headset.**
+**2. Connect the headset.**
 1. Install Meta Horizon Link and sign in.
 2. In its settings, make Meta Horizon Link the active OpenXR runtime.
 3. Connect the headset with Link.
-4. Start `PhysioVR.exe`. With the headset on, the screen shows **Headset: ready**.
+4. Start PhysioVR. With the headset on, the screen shows **Headset: ready**.
 
-Want an installer for another PC? See [install](docs/install.md).
+Where the patient data goes, upgrading and uninstalling: see [install](docs/install.md).
 
 ## Run a session
 
@@ -60,7 +49,7 @@ The numbers match the picture at the top.
 
 | Step | Do this |
 |---|---|
-| **1. Patient** | Type a passphrase and press **Unlock** (the first time, you create it). Choose the patient, or add one |
+| **1. Patient** | Type your passphrase and press **Unlock** (the first time, type a new one twice and press **Create records**). Choose the patient, or add one |
 | **2. Exercise** | Pick one of the five and check its settings |
 | Seat the patient | Tell them: **to stop, hold B or Y for one second**. Put the headset on them |
 | **3. Calibrate** | Capture what the exercise needs |
@@ -111,6 +100,14 @@ recovered.** Never add patient data to this repository.
 The [headset checklist](docs/headset-checklist.md) has not been gone through line by line.
 
 ## For developers
+
+**Build it yourself.**
+1. Get the code: `git clone https://github.com/LatheshShetty30/VR_Suit_for_Physio.git`, or **Code > Download ZIP**.
+2. Install [Unity 6000.7.0f1](https://unity.com/releases/editor/whats-new/6000.7.0f1) with Unity Hub.
+3. In Unity Hub choose **Add > Add project from disk**, pick the folder and open it.
+4. Click **PhysioVR > 1. Configure project**. If Unity asks to restart for the input system, let it.
+5. Click **PhysioVR > 2. Build Windows app**. The app is now at `Builds\Windows\PhysioVR.exe`.
+6. For an installer (needs Inno Setup 6): `powershell -ExecutionPolicy Bypass -File Installer\build.ps1`
 
 | Where | What |
 |---|---|
