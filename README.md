@@ -1,31 +1,127 @@
 # PhysioVR
 
-A Windows PCVR physiotherapy prototype (Unity, OpenXR, Meta Quest over Link), used under the supervision of a physiotherapist.
+Seated physiotherapy exercises in virtual reality. The **patient** wears a Meta Quest headset. The **therapist** runs
+the session from a Windows PC.
 
-**This is a prototype, not a certified medical device.** It makes no treatment or diagnostic claims. Every default value is a placeholder that needs clinician review.
+> **This is a prototype, not a certified medical device.** It is for use under a physiotherapist's supervision and makes
+> no treatment or diagnostic claims. Every default setting is a placeholder that a clinician must review.
 
-## What it does
-- Therapist screen on the PC: only the therapist starts or resumes a session; the patient can stop at any time.
-- Five exercises: neck mobility, shoulder and arm reach, seated balance, virtual mirror, gaze stabilisation.
-- Patient records stored on the local PC only, with names and dates of birth encrypted.
-- Per-patient calibration, pain and dizziness ratings, session history, one-page report, CSV exports and backup.
+![The therapist screen, with the steps of a session numbered 1 to 6](docs/images/therapist-screen.png)
 
-## Current state
-The first headset check (therapist screen and session control, on a Quest 3S) passed. **The five exercises, calibration and records have not yet been tried on a headset**: see the [headset checklist](docs/headset-checklist.md).
+## What do you want to do?
 
-## Documentation
-[Install](docs/install.md), [therapist guide](docs/therapist-guide.md), [data storage](docs/data.md), [what each exercise measures](docs/measurements), [plan](docs/plan.md).
+| I want to | Go to |
+|---|---|
+| See what the exercises are | [The five exercises](#the-five-exercises) |
+| Put it on my PC | [Set up](#set-up-once) |
+| Run a session with a patient | [Run a session](#run-a-session) |
+| Fix a problem | [If something goes wrong](#if-something-goes-wrong) |
+| Change the code | [For developers](#for-developers) |
 
-## Requirements
-- Windows 10 or 11, a VR-capable GPU
-- Meta Quest headset, Link, and the Meta Horizon Link app set as the OpenXR runtime
-- To build from source: Unity 6000.7.0f1, and Inno Setup 6 for the installer
+## What you need
 
-## Build
-Open the project in Unity, then run **PhysioVR > 1. Configure project** and **PhysioVR > 2. Build Windows app**. Restart the Editor if it asks about the input system. For the installer, run `Installer\build.ps1`.
+- A Windows 10 or 11 PC with a graphics card that can run PC VR
+- A Meta Quest headset with its controllers, and a Link connection to the PC
+- The [Meta Horizon Link](https://www.meta.com/help/quest/1517439565442928/) app on the PC
+- [Unity 6000.7.0f1](https://unity.com/releases/editor/whats-new/6000.7.0f1), to build the app
+- A stable chair with a back
+
+Without a headset you can open the therapist screen, but you cannot start a session.
+
+## Set up (once)
+
+There is no ready-made download yet, so you build the app yourself.
+
+**1. Get the code.** Press the green **Code** button above and choose **Download ZIP**, then unzip it. Or:
+
+```
+git clone https://github.com/LatheshShetty30/VR_Suit_for_Physio.git
+```
+
+**2. Build the app.**
+1. Install Unity 6000.7.0f1 with Unity Hub.
+2. In Unity Hub choose **Add > Add project from disk** and pick the folder. Open it.
+3. In the menu at the top, click **PhysioVR > 1. Configure project**. If Unity asks to restart for the input system,
+   let it.
+4. Click **PhysioVR > 2. Build Windows app**.
+5. The app is now at `Builds\Windows\PhysioVR.exe`.
+
+**3. Connect the headset.**
+1. Install Meta Horizon Link and sign in.
+2. In its settings, make Meta Horizon Link the active OpenXR runtime.
+3. Connect the headset with Link.
+4. Start `PhysioVR.exe`. With the headset on, the screen shows **Headset: ready**.
+
+Want an installer for another PC? See [install](docs/install.md).
+
+## Run a session
+
+The numbers match the picture at the top.
+
+| Step | Do this |
+|---|---|
+| **1. Patient** | Type a passphrase and press **Unlock** (the first time, you create it). Choose the patient, or add one |
+| **2. Exercise** | Pick one of the five and check its settings |
+| Seat the patient | Tell them: **to stop, hold B or Y for one second**. Put the headset on them |
+| **3. Calibrate** | Capture what the exercise needs |
+| **4. Ratings** | Ask for pain and dizziness, 0 to 10, and enter both |
+| **5. Start therapy** | They face forward for the countdown. Watch them. Use **Pause**, **Resume** or **STOP** (Esc) |
+| **6. Records** | Open the report. For another exercise, press **New session** |
+
+**Click by click, for each exercise: [exercise steps](docs/exercise-steps.md).**
+
+### Safety
+- Only the therapist starts or resumes. The patient can stop at any time.
+- Stop for pain, dizziness or feeling sick.
+- Not for anyone under 10: the headset must not be used, and the app will not start.
+- Clear the space around the chair, and read Meta's safety information.
+
+## The five exercises
+
+| What the patient sees | Exercise | What the patient does | Controller |
+|---|---|---|---|
+| <img src="docs/images/neck.png" width="240" alt="A ball above the floor and a small dot showing where the head points"> | **Neck mobility** | Turns, tips and tilts the head to reach targets | Either hand |
+| <img src="docs/images/reach.png" width="240" alt="An orange fruit and a white marker for the patient's hand"> | **Shoulder and arm reach** | Picks fruit at three heights, resting the hand in between | Affected side |
+| <img src="docs/images/balance.png" width="240" alt="A board with a target disc"> | **Balance (seated)** | Sits still, then leans to move a dot to targets | Either hand |
+| <img src="docs/images/mirror.png" width="240" alt="Two virtual hands over a table"> | **Virtual mirror** | Moves the healthy hand and sees both hands move | Healthy side |
+| <img src="docs/images/gaze.png" width="240" alt="A small orange ball"> | **Gaze stabilisation** | Follows a moving ball with eyes and head | Either hand |
+
+## If something goes wrong
+
+| You see | Do this |
+|---|---|
+| **Cannot start yet** | Read the button: it says what is missing |
+| **Headset: NOT READY** | Put the headset on. Check that Link is connected and Meta Horizon Link is the OpenXR runtime |
+| **Patient stop: NONE** | Hold a controller where the headset can see it |
+| The session paused by itself | A controller or the headset lost tracking. Fix that, then press **Resume** |
+| The view was recentred | Stop and start a new session |
+| The patient hears nothing | Press **Play test sound** (Calibrate). Check the headset volume, then make the headset the Windows sound output and restart |
 
 ## Patient data
-The app stores data only on the local PC. Never add patient data to this repository.
+
+Records stay on your PC, with names and dates of birth encrypted. **If the passphrase is lost, those cannot be
+recovered.** Never add patient data to this repository.
+
+## What has been tried
+
+- **On a Quest 3S:** the therapist screen, session control and all five exercises.
+- **Not yet on a headset:** the neck capture countdown, recentre and the Records buttons.
+- **Not tried at all:** other headsets, long sessions, and comfort.
+
+The [headset checklist](docs/headset-checklist.md) has not been gone through line by line.
+
+## For developers
+
+| Where | What |
+|---|---|
+| `Assets/_App/Core` | Session control and therapist screen |
+| `Assets/_App/Modules` | One folder for each exercise |
+| `Assets/_App/Storage` | Encrypted records |
+| `Assets/_App/Tests` | EditMode and PlayMode tests (run them in Unity's Test Runner) |
+
+More: [plan](docs/plan.md), [data storage](docs/data.md), [what each exercise measures](docs/measurements),
+[therapist guide](docs/therapist-guide.md).
 
 ## License
+
 [MIT](LICENSE). Unity and its packages have their own licenses and are not covered by it.
